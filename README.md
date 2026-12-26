@@ -1,38 +1,108 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# PEMIRA KM POLMAN 2026–2027 (E-Voting System)
 
-## About Laravel
+> **Status Proyek:** WIP (~20–30%) — Setup dasar backend, database SQLite, seeder dummy, serta antarmuka bilik suara & dashboard admin KPR sudah dapat dijalankan secara lokal.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Aplikasi *e-voting* berbasis web lokal untuk **Pemilihan Raya (PEMIRA) Presiden Keluarga Mahasiswa Politeknik Manufaktur Bandung (POLMAN) 2026–2027**. Sistem mengedepankan asas **LUBER JURDIL** dengan pemisahan mutlak (*zero-trace*) antara identitas pemilih (`voters`) dan data suara masuk (`votes`).
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Ringkasan Fitur & Arsitektur
 
-## Learning Laravel
+* **Single-App:** Fokus penuh pada bilik suara dan dashboard rekapitulasi KPR (tanpa portal informasi terpisah).
+* **Multi-Session Venue:** Satu ajang pemilihan (Presiden KM) dibagi dalam 2 sesi tempat & waktu berbeda (**Sesi 1: Kampus Majalengka**, **Sesi 2: Kampus Kanayakan — Rupantama**) dengan satu database terpadu agar tidak terjadi suara ganda.
+* **Anonimitas Mutlak:** Tabel `votes` tidak menyimpan `voter_id`, NIM, maupun stempel waktu presisi detik.
+* **Jalur Remote & Darurat:** Mendukung flag `is_remote_allowed` (mahasiswa magang via Cloudflare Tunnel) dan fitur *override* QR KTM rusak yang tercatat di `audit_logs`.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+---
 
-## Contributing
+## Tech Stack
 
-We welcome bug reports and feature ideas as [issues](https://github.com/laravel/rust/issues). This repository doesn't accept pull requests from outside contributors. Instead, once the Laravel team approves an issue, an agent makes the change and opens the pull request. To learn what makes a good issue and what happens after you open one, check out the [contribution guide](CONTRIBUTING.md).
+| Layer | Teknologi |
+| :--- | :--- |
+| **Backend** | Laravel Rust (`laravel-rust 0.2`, Axum/Tokio) |
+| **Frontend** | Inertia.js + React + TypeScript + Tailwind CSS + Framer Motion |
+| **Database** | SQLite (WAL Mode) |
+| **Real-Time** | Laravel Reverb (WebSocket) |
+| **QR Scanner** | `html5-qrcode` |
+| **Reverse Proxy (Hari-H)** | Caddy (HTTPS lokal untuk akses kamera via LAN) |
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Prasyarat
 
-## Security Vulnerabilities
+Pastikan perangkat sudah terinstal:
+* **Rust Toolchain** (`>= 1.99`)
+* **Node.js** (`>= 20`) & `npm`
+* **Laravel CLI** (versi terbaru yang mendukung `--rust`)
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+---
 
-## License
+## Cara Menjalankan di Lokal (Quick Start)
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+1. **Clone repository & masuk ke folder proyek:**
+   ```bash
+   git clone <URL_REPO_GITHUB>
+   cd pemira-2027
+   ```
+
+2. **Install dependensi frontend:**
+   ```bash
+   npm install
+   ```
+
+3. **Siapkan file `.env`:**
+   Salin `.env.example` menjadi `.env` (atau sesuaikan nilainya):
+   ```env
+   APP_URL=http://127.0.0.1:8000
+   APP_KEY=
+
+   DB_CONNECTION=sqlite
+   DATABASE_URL="sqlite://database/pemira.sqlite?mode=rwc&journal_mode=wal&synchronous=normal&busy_timeout=5000"
+
+   SESSION_DRIVER=database
+   CACHE_STORE=database
+   QUEUE_CONNECTION=database
+   ```
+
+4. **Generate `APP_KEY`:**
+   ```bash
+   cargo run -- key:generate
+   ```
+
+5. **Siapkan folder database & jalankan migrasi + seeder dummy:**
+   ```bash
+   mkdir -p database storage/backups public/images/candidates
+   laravel migrate
+   ```
+   *(Catatan: seeder dummy dijalankan otomatis saat migrasi awal dari `src/pemira_seeders.rs`.)*
+
+6. **Jalankan server development:**
+   ```bash
+   laravel dev
+   ```
+
+---
+
+## Akses Aplikasi & Akun Dummy
+
+* **Bilik Suara:** `http://127.0.0.1:8000`
+* **Dashboard Panitia KPR:** `http://127.0.0.1:8000/kpr/dashboard`
+
+### Akun Admin KPR (Dummy)
+* **Username:** `kpr_admin`
+* **Password:** `atminkapeer2027`
+
+### Contoh DPT Dummy (untuk tes scan QR)
+* `225443001` — Abdul Majid (`2AEB-1`, reguler)
+* `225443002` — Rizal Pratama (`2MEB-1`, reguler)
+* `224443010` — Farhan Maulana (`3DEB-2`, *remote allowed*)
+
+> **Tips Uji Coba:** Jadwal default kedua sesi adalah **UPCOMING** (Januari 2027). Agar bisa langsung mengetes alur voting di `/`, login dulu ke `/kpr/dashboard` lalu klik **Buka (Override Waktu)** pada Sesi 1.
+
+---
+
+## Catatan untuk Tim
+
+* **Jangan commit** file sensitif/lokal ke GitHub: `.env`, `database/pemira.sqlite` (beserta `-wal`/`-shm`), `storage/backups/`, `target/`, dan `node_modules/`.
+* Untuk pengembangan lokal di laptop sendiri, cukup akses lewat `http://127.0.0.1:8000` (browser tetap mengizinkan webcam di `127.0.0.1`/`localhost`). **Caddy (HTTPS lokal)** baru diperlukan saat uji coba multi-laptop melalui IP jaringan LAN.
+* Jika ingin mereset data uji coba ke kondisi awal, hentikan server (`Ctrl + C`), hapus `database/pemira.sqlite*`, lalu jalankan `laravel migrate` kembali.
