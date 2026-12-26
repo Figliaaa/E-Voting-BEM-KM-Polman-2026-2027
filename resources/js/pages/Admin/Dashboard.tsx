@@ -3,6 +3,7 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { router } from '@inertiajs/react';
 import { GreekHeader } from '../../components/GreekDecorations';
+import { AdminNav } from '../../components/AdminNav';
 import { csrfHeaders } from '../../lib/csrf';
 
 declare global {
@@ -151,23 +152,8 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, partic
         <div className="min-h-screen bg-[#F8F6F0] text-[#0F172A]">
             <GreekHeader subtitle="DASHBOARD KONTROL & REAL-TIME QUICK COUNT" />
 
-            <main className="max-w-6xl mx-auto p-6 space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex gap-3 text-sm font-semibold">
-                        <a href="/kpr/voters" className="underline underline-offset-2">
-                            Manajemen DPT
-                        </a>
-                        <a href="/kpr/candidates" className="underline underline-offset-2">
-                            Manajemen Paslon
-                        </a>
-                    </div>
-                    <button
-                        onClick={handleLogout}
-                        className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
-                    >
-                        Keluar (Logout)
-                    </button>
-                </div>
+            <main className="max-w-6xl mx-auto p-6 space-y-8">
+                <AdminNav active="/kpr/dashboard" onLogout={handleLogout} />
 
                 {statusNotice && (
                     <div className="bg-amber-50 border border-[#D4AF37] text-slate-900 px-4 py-3 rounded-xl text-sm font-medium">
@@ -200,72 +186,207 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, partic
                     </div>
                 )}
 
-                {/* Ringkasan Partisipasi */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
-                        <p className="text-xs text-slate-500 uppercase">Total DPT</p>
-                        <p className="text-3xl font-bold mt-1">{stats.totalDpt}</p>
-                    </div>
-                    <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
-                        <p className="text-xs text-slate-500 uppercase">Total Suara Masuk</p>
-                        <p className="text-3xl font-bold mt-1 text-emerald-700">{stats.totalVoted}</p>
-                    </div>
-                    <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
-                        <p className="text-xs text-slate-500 uppercase">Partisipasi</p>
-                        <p className="text-3xl font-bold mt-1">{participationPct}%</p>
-                    </div>
-                    <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
-                        <p className="text-xs text-slate-500 uppercase">Jalur Remote Tunnel</p>
-                        <p className="text-3xl font-bold mt-1">{stats.remoteVoted}</p>
-                    </div>
-                </div>
-
-                {/* Partisipasi per Jurusan & Kelas */}
-                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-3">
-                    <h2 className="font-serif text-xl font-bold">Partisipasi per Jurusan & Kelas</h2>
-                    {participation.length === 0 ? (
-                        <p className="text-sm text-slate-500">Belum ada data DPT.</p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="text-left text-xs uppercase text-slate-500 border-b">
-                                        <th className="py-2 pr-4">Jurusan</th>
-                                        <th className="py-2 pr-4">Kelas</th>
-                                        <th className="py-2 pr-4">Sudah Memilih</th>
-                                        <th className="py-2 pr-4">Total</th>
-                                        <th className="py-2">Partisipasi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {participation.map((row) => {
-                                        const pct = row.total > 0 ? ((row.voted / row.total) * 100).toFixed(1) : '0.0';
-                                        return (
-                                            <tr
-                                                key={`${row.major}-${row.class_group}`}
-                                                className="border-b last:border-0"
-                                            >
-                                                <td className="py-2 pr-4">{row.major}</td>
-                                                <td className="py-2 pr-4 font-mono">{row.class_group}</td>
-                                                <td className="py-2 pr-4 font-semibold text-emerald-700">
-                                                    {row.voted}
-                                                </td>
-                                                <td className="py-2 pr-4">{row.total}</td>
-                                                <td className="py-2">{pct}%</td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
+                {/* 1. RINGKASAN */}
+                <section className="space-y-3">
+                    <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Ringkasan</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
+                            <p className="text-xs text-slate-500 uppercase">Total DPT</p>
+                            <p className="text-3xl font-bold mt-1">{stats.totalDpt}</p>
                         </div>
-                    )}
+                        <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
+                            <p className="text-xs text-slate-500 uppercase">Total Suara Masuk</p>
+                            <p className="text-3xl font-bold mt-1 text-emerald-700">{stats.totalVoted}</p>
+                        </div>
+                        <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
+                            <p className="text-xs text-slate-500 uppercase">Partisipasi</p>
+                            <p className="text-3xl font-bold mt-1">{participationPct}%</p>
+                        </div>
+                        <div className="bg-white p-5 rounded-xl border border-[#D4AF37]/50 shadow-sm">
+                            <p className="text-xs text-slate-500 uppercase">Jalur Remote Tunnel</p>
+                            <p className="text-3xl font-bold mt-1">{stats.remoteVoted}</p>
+                        </div>
+                    </div>
                 </section>
 
-                {/* Kontrol Multi-Sesi Lokasi */}
-                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h2 className="font-serif text-xl font-bold">Manajemen Sesi Tempat & Waktu</h2>
-                        <div className="flex gap-2">
+                {/* 2. OPERASIONAL PEMILIHAN */}
+                <section className="space-y-3">
+                    <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
+                        Operasional Pemilihan
+                    </h2>
+
+                    <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h3 className="font-serif text-xl font-bold">Manajemen Sesi Tempat & Waktu</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {sessions.map((s) => (
+                                <div key={s.id} className="border rounded-xl p-4 flex flex-col justify-between gap-3">
+                                    <div>
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-bold text-base">{s.name}</span>
+                                            <span
+                                                className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                                    s.status === 'OPEN'
+                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                        : s.status === 'CLOSED'
+                                                          ? 'bg-red-100 text-red-800'
+                                                          : 'bg-slate-100 text-slate-700'
+                                                }`}
+                                            >
+                                                {s.status}
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-slate-500 mt-1">{s.location}</p>
+                                        <p className="text-xs text-slate-500">
+                                            Jadwal: {s.start_time} s/d {s.end_time}
+                                        </p>
+                                        <p className="text-sm font-semibold mt-2">
+                                            Suara Masuk Sesi Ini: {s.vote_count}
+                                        </p>
+                                    </div>
+
+                                    <div className="flex gap-2 pt-2 border-t">
+                                        <button
+                                            onClick={() => handleToggleSession(s.id, 'OPEN', false)}
+                                            className="flex-1 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold"
+                                        >
+                                            Buka Sesi
+                                        </button>
+                                        <button
+                                            onClick={() => handleToggleSession(s.id, 'OPEN', true)}
+                                            className="flex-1 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold"
+                                        >
+                                            Buka (Override Waktu)
+                                        </button>
+                                        <button
+                                            onClick={() => handleToggleSession(s.id, 'CLOSED', false)}
+                                            className="flex-1 py-2 rounded-lg bg-red-700 text-white text-xs font-bold"
+                                        >
+                                            Tutup Sesi
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
+                            <h3 className="font-serif text-xl font-bold">Perolehan Suara Sementara</h3>
+                            {candidates.map((c) => {
+                                const pct =
+                                    stats.totalVoted > 0
+                                        ? ((c.total_votes / stats.totalVoted) * 100).toFixed(1)
+                                        : '0.0';
+                                return (
+                                    <div key={c.id} className="space-y-1">
+                                        <div className="flex justify-between text-sm font-bold">
+                                            <span>
+                                                0{c.candidate_number}. {c.president_name} & {c.vice_president_name}
+                                            </span>
+                                            <span>
+                                                {c.total_votes} suara ({pct}%)
+                                            </span>
+                                        </div>
+                                        <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                                            <div className="h-full bg-[#D4AF37]" style={{ width: `${pct}%` }} />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm">
+                            <h3 className="font-serif text-xl font-bold mb-3">Login Darurat (QR KTM Rusak)</h3>
+                            <form onSubmit={handleManualOverride} className="space-y-3 text-sm">
+                                <input
+                                    type="text"
+                                    placeholder="NIM Mahasiswa (contoh: 225443001)"
+                                    value={overrideNim}
+                                    onChange={(e) => setOverrideNim(e.target.value)}
+                                    className="w-full border rounded-xl px-3 py-2"
+                                    required
+                                />
+                                <input
+                                    type="text"
+                                    placeholder="Label Bilik (contoh: BILIK-01)"
+                                    value={overrideBooth}
+                                    onChange={(e) => setOverrideBooth(e.target.value)}
+                                    className="w-full border rounded-xl px-3 py-2"
+                                    required
+                                />
+                                <input
+                                    type="text"
+                                    placeholder="Alasan wajib (contoh: QR pada KTM tergores)"
+                                    value={overrideReason}
+                                    onChange={(e) => setOverrideReason(e.target.value)}
+                                    className="w-full border rounded-xl px-3 py-2"
+                                    required
+                                />
+                                <button
+                                    type="submit"
+                                    className="w-full py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold"
+                                >
+                                    Terbitkan Token Darurat (Teraudit)
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                {/* 3. PARTISIPASI & DATA */}
+                <section className="space-y-3">
+                    <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Partisipasi & Data</h2>
+
+                    <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-3">
+                        <h3 className="font-serif text-xl font-bold">Partisipasi per Jurusan & Kelas</h3>
+                        {participation.length === 0 ? (
+                            <p className="text-sm text-slate-500">Belum ada data DPT.</p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead>
+                                        <tr className="text-left text-xs uppercase text-slate-500 border-b">
+                                            <th className="py-2 pr-4">Jurusan</th>
+                                            <th className="py-2 pr-4">Kelas</th>
+                                            <th className="py-2 pr-4">Sudah Memilih</th>
+                                            <th className="py-2 pr-4">Total</th>
+                                            <th className="py-2">Partisipasi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {participation.map((row) => {
+                                            const pct =
+                                                row.total > 0 ? ((row.voted / row.total) * 100).toFixed(1) : '0.0';
+                                            return (
+                                                <tr
+                                                    key={`${row.major}-${row.class_group}`}
+                                                    className="border-b last:border-0"
+                                                >
+                                                    <td className="py-2 pr-4">{row.major}</td>
+                                                    <td className="py-2 pr-4 font-mono">{row.class_group}</td>
+                                                    <td className="py-2 pr-4 font-semibold text-emerald-700">
+                                                        {row.voted}
+                                                    </td>
+                                                    <td className="py-2 pr-4">{row.total}</td>
+                                                    <td className="py-2">{pct}%</td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-3">
+                        <h3 className="font-serif text-xl font-bold">Backup & Berita Acara</h3>
+                        <p className="text-sm text-slate-500">
+                            Simpan salinan database atau unduh rekapitulasi suara untuk berita acara.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
                             <button
                                 onClick={handleBackup}
                                 className="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold"
@@ -280,131 +401,24 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, partic
                             </a>
                         </div>
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {sessions.map((s) => (
-                            <div key={s.id} className="border rounded-xl p-4 flex flex-col justify-between gap-3">
-                                <div>
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-bold text-base">{s.name}</span>
-                                        <span
-                                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                                                s.status === 'OPEN'
-                                                    ? 'bg-emerald-100 text-emerald-800'
-                                                    : s.status === 'CLOSED'
-                                                      ? 'bg-red-100 text-red-800'
-                                                      : 'bg-slate-100 text-slate-700'
-                                            }`}
-                                        >
-                                            {s.status}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-500 mt-1">{s.location}</p>
-                                    <p className="text-xs text-slate-500">
-                                        Jadwal: {s.start_time} s/d {s.end_time}
-                                    </p>
-                                    <p className="text-sm font-semibold mt-2">Suara Masuk Sesi Ini: {s.vote_count}</p>
-                                </div>
-
-                                <div className="flex gap-2 pt-2 border-t">
-                                    <button
-                                        onClick={() => handleToggleSession(s.id, 'OPEN', false)}
-                                        className="flex-1 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold"
-                                    >
-                                        Buka Sesi
-                                    </button>
-                                    <button
-                                        onClick={() => handleToggleSession(s.id, 'OPEN', true)}
-                                        className="flex-1 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold"
-                                    >
-                                        Buka (Override Waktu)
-                                    </button>
-                                    <button
-                                        onClick={() => handleToggleSession(s.id, 'CLOSED', false)}
-                                        className="flex-1 py-2 rounded-lg bg-red-700 text-white text-xs font-bold"
-                                    >
-                                        Tutup Sesi
-                                    </button>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
                 </section>
 
-                {/* Perolehan Suara Live & Login Darurat QR Rusak */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
-                        <h2 className="font-serif text-xl font-bold">Perolehan Suara Sementara</h2>
-                        {candidates.map((c) => {
-                            const pct =
-                                stats.totalVoted > 0 ? ((c.total_votes / stats.totalVoted) * 100).toFixed(1) : '0.0';
-                            return (
-                                <div key={c.id} className="space-y-1">
-                                    <div className="flex justify-between text-sm font-bold">
-                                        <span>
-                                            0{c.candidate_number}. {c.president_name} & {c.vice_president_name}
-                                        </span>
-                                        <span>
-                                            {c.total_votes} suara ({pct}%)
-                                        </span>
-                                    </div>
-                                    <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                                        <div className="h-full bg-[#D4AF37]" style={{ width: `${pct}%` }} />
-                                    </div>
+                {/* 4. KEAMANAN & AUDIT */}
+                <section className="space-y-3">
+                    <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Keamanan & Audit</h2>
+
+                    <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm">
+                        <h3 className="font-serif text-xl font-bold mb-3">Log Audit Keamanan</h3>
+                        <div className="space-y-2 text-xs font-mono">
+                            {auditLogs.map((log) => (
+                                <div key={log.id} className="p-2 bg-slate-50 rounded border flex justify-between gap-3">
+                                    <span>
+                                        <strong>[{log.action}]</strong> {log.description}
+                                    </span>
+                                    <span className="text-slate-400 shrink-0">{log.created_at}</span>
                                 </div>
-                            );
-                        })}
-                    </section>
-
-                    <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm">
-                        <h2 className="font-serif text-xl font-bold mb-3">Login Darurat (QR KTM Rusak)</h2>
-                        <form onSubmit={handleManualOverride} className="space-y-3 text-sm">
-                            <input
-                                type="text"
-                                placeholder="NIM Mahasiswa (contoh: 225443001)"
-                                value={overrideNim}
-                                onChange={(e) => setOverrideNim(e.target.value)}
-                                className="w-full border rounded-xl px-3 py-2"
-                                required
-                            />
-                            <input
-                                type="text"
-                                placeholder="Label Bilik (contoh: BILIK-01)"
-                                value={overrideBooth}
-                                onChange={(e) => setOverrideBooth(e.target.value)}
-                                className="w-full border rounded-xl px-3 py-2"
-                                required
-                            />
-                            <input
-                                type="text"
-                                placeholder="Alasan wajib (contoh: QR pada KTM tergores)"
-                                value={overrideReason}
-                                onChange={(e) => setOverrideReason(e.target.value)}
-                                className="w-full border rounded-xl px-3 py-2"
-                                required
-                            />
-                            <button
-                                type="submit"
-                                className="w-full py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold"
-                            >
-                                Terbitkan Token Darurat (Teraudit)
-                            </button>
-                        </form>
-                    </section>
-                </div>
-
-                {/* Log Audit Panitia */}
-                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm">
-                    <h2 className="font-serif text-xl font-bold mb-3">Log Audit Keamanan</h2>
-                    <div className="space-y-2 text-xs font-mono">
-                        {auditLogs.map((log) => (
-                            <div key={log.id} className="p-2 bg-slate-50 rounded border flex justify-between">
-                                <span>
-                                    <strong>[{log.action}]</strong> {log.description}
-                                </span>
-                                <span className="text-slate-400">{log.created_at}</span>
-                            </div>
-                        ))}
+                            ))}
+                        </div>
                     </div>
                 </section>
             </main>

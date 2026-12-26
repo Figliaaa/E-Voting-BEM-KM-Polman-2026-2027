@@ -1,4 +1,4 @@
-use crate::http::handlers::{admin, booth, candidates, voters};
+use crate::http::handlers::{admin, admins, booth, candidates, voters};
 use laravel::http::middleware::Throttle;
 use laravel::routing::Router;
 
@@ -33,4 +33,10 @@ pub fn routes(route: &mut Router) {
     route.get("/kpr/candidates", candidates::index);
     route.patch("/api/kpr/candidates/{id}", candidates::update);
     route.post("/api/kpr/candidates/{id}/photo", candidates::update_photo);
+
+    // Manajemen akun panitia KPR
+    route.get("/kpr/admins", admins::index);
+    route.post("/api/kpr/admins", admins::store);
+    route.patch("/api/kpr/admins/{id}", admins::update);
+    route.delete("/api/kpr/admins/{id}", admins::destroy);
 }

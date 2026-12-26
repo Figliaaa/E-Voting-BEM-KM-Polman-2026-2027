@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { router, Link } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { GreekHeader } from '../../components/GreekDecorations';
+import { AdminNav } from '../../components/AdminNav';
 import { CandidatePhoto } from '../../components/CandidatePhoto';
 import { csrfHeaders, csrfHeadersForUpload } from '../../lib/csrf';
 
@@ -80,22 +81,7 @@ export default function AdminCandidates({ candidates }: Props) {
             <GreekHeader subtitle="MANAJEMEN PASANGAN CALON" />
 
             <main className="max-w-6xl mx-auto p-6 space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex gap-3 text-sm font-semibold">
-                        <Link href="/kpr/dashboard" className="underline underline-offset-2">
-                            Dashboard
-                        </Link>
-                        <Link href="/kpr/voters" className="underline underline-offset-2">
-                            DPT
-                        </Link>
-                    </div>
-                    <button
-                        onClick={handleLogout}
-                        className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
-                    >
-                        Keluar (Logout)
-                    </button>
-                </div>
+                <AdminNav active="/kpr/candidates" onLogout={handleLogout} />
 
                 {notice && (
                     <div className="bg-amber-50 border border-[#D4AF37] text-slate-900 px-4 py-3 rounded-xl text-sm font-medium">
