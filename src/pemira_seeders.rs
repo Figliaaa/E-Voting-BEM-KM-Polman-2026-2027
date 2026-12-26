@@ -57,7 +57,9 @@ pub async fn run_initial_seed(tx: &mut AnyTransaction<'_>) -> laravel::Result<()
          VALUES
             ('225443001', 'Abdul Majid', 'Teknik Otomasi Manufaktur dan Mekatronika', '2AEB-1', 0),
             ('225443002', 'Ujang Kedu', 'Teknik Manufaktur', '2MEB-1', 0),
-            ('224443010', 'Icikiwir', 'Teknik Perancangan Manufaktur', '3DEB-2', 1)",
+            ('224443010', 'Icikiwir', 'Teknik Perancangan Manufaktur', '3DEB-2', 1),
+            ('225443008', 'Farhan Maulana', 'Teknik Otomasi Manufaktur dan Mekatronika', '2AEC-1', 0)
+        ",
     )
     .unprepared()
     .await?;
