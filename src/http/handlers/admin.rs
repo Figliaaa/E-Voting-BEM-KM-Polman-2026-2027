@@ -92,24 +92,9 @@ pub async fn logout(session: Session) -> laravel::Result<(StatusCode, Json<serde
 }
 
 /// Dashboard Admin & Live Quick Count
-pub async fn dashboard(req: Request) -> laravel::Result<Page> {
-    let is_authenticated = req.session()?.get::<i64>("kpr_admin_id").is_some();
-    if !is_authenticated {
-        // Jangan kirim data panitia ke pengunjung yang belum login.
-        return Ok(inertia::render(
-            "Admin/Dashboard",
-            props! {
-                "isAuthenticated" => false,
-                "sessions" => Vec::<serde_json::Value>::new(),
-                "candidates" => Vec::<serde_json::Value>::new(),
-                "auditLogs" => Vec::<serde_json::Value>::new(),
-                "stats" => serde_json::json!({
-                    "totalDpt": 0,
-                    "totalVoted": 0,
-                    "remoteVoted": 0,
-                })
-            },
-        ));
+pub async fn dashboard(req: Request) -> laravel::Result<Response> {
+    if req.session()?.get::<i64>("kpr_admin_id").is_none() {
+        return Ok(Response::new(Redirect::to("/kpr/login")));
     }
 
     let sessions_rows = db::query!(
@@ -187,10 +172,9 @@ pub async fn dashboard(req: Request) -> laravel::Result<Page> {
         })
         .collect::<laravel::Result<_>>()?;
 
-    Ok(inertia::render(
+    Ok(Response::new(inertia::render(
         "Admin/Dashboard",
         props! {
-            "isAuthenticated" => is_authenticated,
             "sessions" => sessions,
             "candidates" => candidates,
             "auditLogs" => audit_logs,
@@ -200,7 +184,7 @@ pub async fn dashboard(req: Request) -> laravel::Result<Page> {
                 "remoteVoted": remote_voted,
             })
         },
-    ))
+    )))
 }
 
 /// Kontrol Buka/Tutup Sesi (Hanya boleh 1 sesi OPEN pada satu waktu)

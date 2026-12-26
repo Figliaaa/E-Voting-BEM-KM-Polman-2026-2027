@@ -38,7 +38,6 @@ interface AuditLogItem {
 }
 
 interface Props {
-  isAuthenticated: boolean;
   sessions: SessionItem[];
   candidates: CandidateTally[];
   auditLogs: AuditLogItem[];
@@ -58,16 +57,11 @@ const csrfHeaders = (): HeadersInit => {
 };
 
 export default function AdminDashboard({
-  isAuthenticated,
   sessions,
   candidates,
   auditLogs,
   stats,
 }: Props) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState<string | null>(null);
-
   const [overrideNim, setOverrideNim] = useState('');
   const [overrideBooth, setOverrideBooth] = useState('BILIK-01');
   const [overrideReason, setOverrideReason] = useState('');
@@ -76,7 +70,6 @@ export default function AdminDashboard({
 
   // Dengarkan siaran Real-Time dari Laravel Rust Reverb
   useEffect(() => {
-    if (!isAuthenticated) return;
     window.Pusher = Pusher;
     const echo = new Echo({
       broadcaster: 'reverb',
@@ -95,23 +88,7 @@ export default function AdminDashboard({
     return () => {
       echo.disconnect();
     };
-  }, [isAuthenticated]);
-
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError(null);
-    const res = await fetch('/api/kpr/login', {
-      method: 'POST',
-      headers: csrfHeaders(),
-      body: JSON.stringify({ username, password }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      setLoginError(data.message || 'Gagal masuk.');
-      return;
-    }
-    router.reload();
-  };
+  }, []);
 
   const handleToggleSession = async (sessionId: number, status: 'OPEN' | 'CLOSED', timeOverride = false) => {
     await fetch('/api/kpr/session/toggle', {
@@ -168,49 +145,6 @@ export default function AdminDashboard({
       router.reload({ only: ['auditLogs'] });
     }
   };
-
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#F8F6F0] flex flex-col">
-        <GreekHeader subtitle="PANEL OTORISASI PANITIA KPR" />
-        <div className="flex-1 flex items-center justify-center p-6">
-          <form
-            onSubmit={handleAdminLogin}
-            className="bg-white border-2 border-[#D4AF37] rounded-2xl p-8 max-w-md w-full shadow-xl space-y-4"
-          >
-            <h2 className="font-serif text-2xl font-bold text-[#0F172A]">Login Panitia KPR</h2>
-            {loginError && <p className="text-xs text-red-600 font-semibold">{loginError}</p>}
-            <div>
-              <label className="block text-xs font-bold uppercase mb-1">Username</label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase mb-1">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full border rounded-xl px-3 py-2"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold border border-[#D4AF37]"
-            >
-              Masuk Dashboard KPR
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   const participationPct = stats.totalDpt > 0 ? ((stats.totalVoted / stats.totalDpt) * 100).toFixed(1) : '0.0';
 
