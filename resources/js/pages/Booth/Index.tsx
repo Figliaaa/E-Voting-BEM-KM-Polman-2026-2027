@@ -36,6 +36,15 @@ interface Props {
 
 type BoothStep = 'SCAN' | 'CONFIRM' | 'VOTE' | 'SUCCESS';
 
+const csrfHeaders = (): HeadersInit => {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}),
+  };
+};
+
 export default function BoothIndex({ activeSession, candidates, boothIdentifier }: Props) {
   const [step, setStep] = useState<BoothStep>('SCAN');
   const [voterToken, setVoterToken] = useState<string>('');
@@ -45,6 +54,8 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [countdown, setCountdown] = useState<number>(4);
+  const [manualToken, setManualToken] = useState<string>('');
+  const [showManual, setShowManual] = useState<boolean>(false);
 
   // Proteksi Mode Kiosk: Blokir klik kanan & tombol Back browser
   useEffect(() => {
@@ -82,6 +93,7 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
     setVoter(null);
     setSelectedCandidate(null);
     setErrorMsg(null);
+    setManualToken('');
     setStep('SCAN');
   };
 
@@ -91,12 +103,40 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
     try {
       const res = await fetch('/api/booth/verify-qr', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: csrfHeaders(),
         body: JSON.stringify({ qr_raw: rawText, booth_identifier: boothIdentifier }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         setErrorMsg(data.message || 'Validasi QR gagal.');
+        return;
+      }
+      setVoterToken(data.voter_token);
+      setVoter(data.voter);
+      setSessionName(data.session_name);
+      setStep('CONFIRM');
+    } catch {
+      setErrorMsg('Gagal terhubung ke server lokal KPR.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTokenSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = manualToken.trim();
+    if (!token) return;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/booth/verify-token', {
+        method: 'POST',
+        headers: csrfHeaders(),
+        body: JSON.stringify({ voter_token: token }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.message || 'Token darurat tidak valid.');
         return;
       }
       setVoterToken(data.voter_token);
@@ -117,7 +157,7 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
     try {
       const res = await fetch('/api/booth/submit-vote', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: csrfHeaders(),
         body: JSON.stringify({
           voter_token: voterToken,
           candidate_id: selectedCandidate.id,
@@ -171,6 +211,40 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
                 </div>
 
                 <QRScanner onScanSuccess={handleQrScanned} />
+
+                <div className="max-w-md mx-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowManual((prev) => !prev)}
+                    className="text-xs font-semibold text-[#0F172A] underline underline-offset-2"
+                  >
+                    {showManual ? 'Tutup Input Token Darurat' : 'QR KTM Rusak? Masukkan Token Darurat'}
+                  </button>
+                  {showManual && (
+                    <form onSubmit={handleTokenSubmit} className="mt-3 space-y-3 text-left">
+                      <label htmlFor="manual-token" className="block text-xs font-bold uppercase">
+                        Token Darurat dari Panitia KPR
+                      </label>
+                      <input
+                        id="manual-token"
+                        type="text"
+                        value={manualToken}
+                        onChange={(e) => setManualToken(e.target.value)}
+                        placeholder="Tempel token darurat di sini"
+                        className="w-full border rounded-xl px-3 py-2 font-mono text-sm"
+                        autoComplete="off"
+                        required
+                      />
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="w-full py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] border border-[#D4AF37] font-bold disabled:opacity-60"
+                      >
+                        {loading ? 'Memverifikasi...' : 'Gunakan Token Darurat'}
+                      </button>
+                    </form>
+                  )}
+                </div>
 
                 {loading && (
                   <p className="text-sm font-medium text-[#0F172A] animate-pulse">
