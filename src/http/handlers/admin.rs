@@ -199,22 +199,7 @@ pub async fn toggle_session(
         ));
     };
 
-    if payload.status == "OPEN" {
-        // Pastikan semua sesi lain ditutup agar tidak ada dua sesi aktif bersamaan
-        db::query!("UPDATE election_sessions SET status = 'CLOSED' WHERE status = 'OPEN'")
-            .update()
-            .await?;
-    }
-
     let time_override = payload.time_override.unwrap_or(false);
-    db::query!(
-        "UPDATE election_sessions
-         SET status = {payload.status}, time_override = {time_override}
-         WHERE id = {payload.session_id}"
-    )
-    .update()
-    .await?;
-
     let action = if payload.status == "OPEN" {
         "SESSION_OPENED"
     } else {
@@ -225,11 +210,36 @@ pub async fn toggle_session(
         payload.session_id, payload.status, time_override
     );
 
-    db::query!(
-        "INSERT INTO audit_logs (admin_id, session_id, action, description)
-         VALUES ({admin_id}, {payload.session_id}, {action}, {desc})"
-    )
-    .insert()
+    db::transaction(async |tx| {
+        if payload.status == "OPEN" {
+            // Pastikan semua sesi lain ditutup agar tidak ada dua sesi aktif bersamaan
+            db::query!(
+                tx,
+                "UPDATE election_sessions SET status = 'CLOSED' WHERE status = 'OPEN'"
+            )
+            .update()
+            .await?;
+        }
+
+        db::query!(
+            tx,
+            "UPDATE election_sessions
+             SET status = {payload.status}, time_override = {time_override}
+             WHERE id = {payload.session_id}"
+        )
+        .update()
+        .await?;
+
+        db::query!(
+            tx,
+            "INSERT INTO audit_logs (admin_id, session_id, action, description)
+             VALUES ({admin_id}, {payload.session_id}, {action}, {desc})"
+        )
+        .insert()
+        .await?;
+
+        Ok(())
+    })
     .await?;
 
     Ok((StatusCode::OK, Json(serde_json::json!({ "ok": true }))))
