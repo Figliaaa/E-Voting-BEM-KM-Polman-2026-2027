@@ -145,38 +145,32 @@ pub async fn verify_qr(req: Request) -> laravel::Result<(StatusCode, Json<serde_
     let is_remote_request = is_remote_request(&req);
 
     let voter_opt = db::query!(
-        "SELECT v.nim, v.name, v.major, v.class_group, v.is_remote_allowed, v.has_voted,
-                s.name AS voted_session_name
+        "SELECT v.nim, v.name, v.major, v.class_group, v.is_remote_allowed, v.has_voted
          FROM voters v
-         LEFT JOIN election_sessions s ON s.id = v.voted_session_id
          WHERE v.nim = {nim}
          LIMIT 1"
     )
     .select_one()
     .await?;
 
+    // Jawaban seragam untuk NIM tak terdaftar maupun yang sudah memilih, agar status DPT
+    // tidak bisa ditebak lewat percobaan berulang.
     let Some(voter) = voter_opt else {
         return Ok((
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({
                 "ok": false,
-                "message": format!("NIM {} tidak terdaftar dalam Daftar Pemilih Tetap (DPT).", nim)
+                "message": "NIM tidak dikenali atau hak suaranya sudah digunakan. Hubungi Panitia KPR di bilik."
             })),
         ));
     };
 
-    let has_voted: bool = voter.try_get("has_voted")?;
-    if has_voted {
-        let prev_session: Option<String> = voter.try_get("voted_session_name")?;
+    if voter.try_get::<bool>("has_voted")? {
         return Ok((
-            StatusCode::CONFLICT,
+            StatusCode::NOT_FOUND,
             Json(serde_json::json!({
                 "ok": false,
-                "message": format!(
-                    "Hak suara NIM {} sudah digunakan sebelumnya pada {}. Pemungutan suara ganda ditolak.",
-                    nim,
-                    prev_session.unwrap_or_else(|| "sesi sebelumnya".to_string())
-                )
+                "message": "NIM tidak dikenali atau hak suaranya sudah digunakan. Hubungi Panitia KPR di bilik."
             })),
         ));
     }
