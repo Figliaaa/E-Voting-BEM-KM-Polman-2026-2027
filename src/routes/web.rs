@@ -5,6 +5,7 @@ pub fn routes(route: &mut Router) {
     // Jalur Pemilih / Bilik Suara
     route.get("/", booth::index);
     route.post("/api/booth/verify-qr", booth::verify_qr);
+    route.post("/api/booth/verify-token", booth::verify_token);
     route.post("/api/booth/submit-vote", booth::submit_vote);
 
     // Jalur Panitia KPR (Admin)

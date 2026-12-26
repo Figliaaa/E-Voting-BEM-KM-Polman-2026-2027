@@ -40,6 +40,11 @@ pub struct SubmitVotePayload {
     pub candidate_id: i64,
 }
 
+#[laravel::input]
+pub struct VerifyTokenPayload {
+    pub voter_token: String,
+}
+
 #[laravel::query]
 struct BoothQuery {
     booth: Option<String>,
@@ -220,6 +225,70 @@ pub async fn verify_qr(req: Request) -> laravel::Result<(StatusCode, Json<serde_
                 "class_group": voter.try_get::<String>("class_group")?,
             },
             "session_name": session.name
+        })),
+    ))
+}
+
+/// API Verifikasi Token Darurat (terbitan Panitia KPR untuk QR KTM rusak)
+pub async fn verify_token(req: Request) -> laravel::Result<(StatusCode, Json<serde_json::Value>)> {
+    let payload: VerifyTokenPayload = req.json()?;
+    let Some(_session) = get_valid_open_session().await? else {
+        return Ok((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": "Tidak ada sesi pemilihan yang sedang dibuka atau waktu pemilihan di luar jadwal."
+            })),
+        ));
+    };
+
+    let token_row = db::query!(
+        "SELECT t.nim, t.booth_identifier, t.voted_via, t.expires_at,
+                v.name, v.major, v.class_group, v.has_voted,
+                s.name AS session_name
+         FROM voter_tokens t
+         JOIN voters v ON v.nim = t.nim
+         JOIN election_sessions s ON s.id = t.election_session_id
+         WHERE t.token = {payload.voter_token}
+           AND t.expires_at > datetime('now')
+           AND t.voted_via = 'MANUAL_OVERRIDE'
+         LIMIT 1"
+    )
+    .select_one()
+    .await?;
+
+    let Some(row) = token_row else {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": "Token darurat tidak valid atau sudah kedaluwarsa (berlaku 5 menit). Minta Panitia KPR menerbitkan token baru."
+            })),
+        ));
+    };
+
+    if row.try_get::<bool>("has_voted")? {
+        return Ok((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": "Hak suara untuk NIM ini sudah tercatat digunakan."
+            })),
+        ));
+    }
+
+    Ok((
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "ok": true,
+            "voter_token": payload.voter_token,
+            "voter": {
+                "nim": row.try_get::<String>("nim")?,
+                "name": row.try_get::<String>("name")?,
+                "major": row.try_get::<String>("major")?,
+                "class_group": row.try_get::<String>("class_group")?,
+            },
+            "session_name": row.try_get::<String>("session_name")?,
         })),
     ))
 }
