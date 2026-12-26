@@ -1,20 +1,13 @@
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { GreekHeader } from '../../components/GreekDecorations';
+import { csrfHeaders } from '../../lib/csrf';
 
 export default function AdminLogin() {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [loginError, setLoginError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
-
-    const csrfHeaders = (): HeadersInit => {
-        const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-        return {
-            'Content-Type': 'application/json',
-            ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}),
-        };
-    };
 
     const handleAdminLogin = async (e: React.FormEvent) => {
         e.preventDefault();

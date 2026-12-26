@@ -3,6 +3,7 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { router } from '@inertiajs/react';
 import { GreekHeader } from '../../components/GreekDecorations';
+import { csrfHeaders } from '../../lib/csrf';
 
 declare global {
   interface Window {
@@ -47,14 +48,6 @@ interface Props {
     remoteVoted: number;
   };
 }
-
-const csrfHeaders = (): HeadersInit => {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return {
-    'Content-Type': 'application/json',
-    ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}),
-  };
-};
 
 export default function AdminDashboard({
   sessions,

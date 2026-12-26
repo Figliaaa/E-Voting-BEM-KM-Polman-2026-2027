@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GreekHeader, MeanderDivider } from '../../components/GreekDecorations';
 import { QRScanner } from '../../components/QRScanner';
+import { csrfHeaders } from '../../lib/csrf';
 
 interface ActiveSession {
   id: number;
@@ -35,15 +36,6 @@ interface Props {
 }
 
 type BoothStep = 'SCAN' | 'CONFIRM' | 'VOTE' | 'SUCCESS';
-
-const csrfHeaders = (): HeadersInit => {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-    ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}),
-  };
-};
 
 export default function BoothIndex({ activeSession, candidates, boothIdentifier }: Props) {
   const [step, setStep] = useState<BoothStep>('SCAN');
