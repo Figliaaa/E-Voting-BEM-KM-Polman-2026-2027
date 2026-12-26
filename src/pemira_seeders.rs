@@ -24,11 +24,6 @@ pub async fn run_initial_seed(tx: &mut AnyTransaction<'_>) -> laravel::Result<()
         .expect("Gagal hash password admin")
         .to_string();
 
-    // Catatan: pada `laravel-rust 0.2.0`, `tx` sudah masuk sebagai argumen pertama
-    // di `db::query!(tx, ...)`. Karena saya belum melihat contoh query berparameter
-    // yang sudah sukses compile di handler proyekmu (mis. `admin.rs`), pastikan
-    // cara bind `hash` di baris ini sama persis dengan pola di proyekmu (hapus
-    // `.execute_global()` lama dan jangan pakai `&mut *tx` lagi).
     db::query!(
         tx,
         "INSERT OR IGNORE INTO admin_users (id, username, password_hash, role)
