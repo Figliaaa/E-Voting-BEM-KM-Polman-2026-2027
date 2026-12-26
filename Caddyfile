@@ -1,0 +1,13 @@
+pemira.local, 10.123.159.142 {
+    tls internal
+
+    # Teruskan koneksi WebSocket Laravel Reverb
+    handle /app/* {
+        reverse_proxy 127.0.0.1:8081
+    }
+
+    # Teruskan seluruh trafik aplikasi & Inertia ke server Laravel Rust
+    handle {
+        reverse_proxy 127.0.0.1:8001
+    }
+}
