@@ -3,7 +3,7 @@ use chrono::Local;
 use laravel::db;
 use laravel::http::{Json, Request, Response, StatusCode};
 use laravel::inertia::{self, Page, props};
-use laravel::prelude::Session;
+use laravel::prelude::{Redirect, Session};
 use rand::{Rng, distributions::Alphanumeric};
 
 #[laravel::input]
@@ -63,6 +63,7 @@ pub async fn login(
     }
 
     let admin_id: i64 = admin.try_get("id")?;
+    session.regenerate()?;
     session.put("kpr_admin_id", admin_id);
 
     db::query!(
@@ -74,8 +75,43 @@ pub async fn login(
     Ok((StatusCode::OK, Json(serde_json::json!({ "ok": true }))))
 }
 
+/// Keluar dari sesi Panitia KPR
+pub async fn logout(session: Session) -> laravel::Result<(StatusCode, Json<serde_json::Value>)> {
+    if let Some(admin_id) = session.get::<i64>("kpr_admin_id") {
+        db::query!(
+            "INSERT INTO audit_logs (admin_id, action, description)
+             VALUES ({admin_id}, 'ADMIN_LOGOUT', 'Panitia KPR keluar dari dashboard')"
+        )
+        .insert()
+        .await?;
+    }
+
+    session.invalidate()?;
+
+    Ok((StatusCode::OK, Json(serde_json::json!({ "ok": true }))))
+}
+
 /// Dashboard Admin & Live Quick Count
 pub async fn dashboard(req: Request) -> laravel::Result<Page> {
+    let is_authenticated = req.session()?.get::<i64>("kpr_admin_id").is_some();
+    if !is_authenticated {
+        // Jangan kirim data panitia ke pengunjung yang belum login.
+        return Ok(inertia::render(
+            "Admin/Dashboard",
+            props! {
+                "isAuthenticated" => false,
+                "sessions" => Vec::<serde_json::Value>::new(),
+                "candidates" => Vec::<serde_json::Value>::new(),
+                "auditLogs" => Vec::<serde_json::Value>::new(),
+                "stats" => serde_json::json!({
+                    "totalDpt": 0,
+                    "totalVoted": 0,
+                    "remoteVoted": 0,
+                })
+            },
+        ));
+    }
+
     let sessions_rows = db::query!(
         "SELECT s.id, s.session_code, s.name, s.location, s.start_time, s.end_time, s.status, s.time_override,
                 (SELECT COUNT(*) FROM votes v WHERE v.election_session_id = s.id) AS vote_count
@@ -150,8 +186,6 @@ pub async fn dashboard(req: Request) -> laravel::Result<Page> {
             }))
         })
         .collect::<laravel::Result<_>>()?;
-
-    let is_authenticated = req.session()?.get::<i64>("kpr_admin_id").is_some();
 
     Ok(inertia::render(
         "Admin/Dashboard",
@@ -338,7 +372,18 @@ pub async fn backup_database(req: Request) -> laravel::Result<(StatusCode, Json<
 }
 
 /// Ekspor Berita Acara Rekapitulasi (CSV)
-pub async fn export_csv() -> laravel::Result<Response> {
+pub async fn export_csv(session: Session) -> laravel::Result<Response> {
+    let Some(admin_id) = session.get::<i64>("kpr_admin_id") else {
+        return Ok(Response::new(Redirect::to("/kpr/login")));
+    };
+
+    db::query!(
+        "INSERT INTO audit_logs (admin_id, action, description)
+         VALUES ({admin_id}, 'CSV_EXPORTED', 'Berita acara rekapitulasi diunduh')"
+    )
+    .insert()
+    .await?;
+
     let rows = db::query!(
         "SELECT c.candidate_number, c.president_name, c.vice_president_name,
                 (SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id AND v.election_session_id = 1) AS sesi_1,

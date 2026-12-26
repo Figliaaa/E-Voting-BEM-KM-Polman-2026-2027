@@ -155,6 +155,11 @@ export default function AdminDashboard({
     }
   };
 
+  const handleLogout = async () => {
+    await fetch('/api/kpr/logout', { method: 'POST', headers: csrfHeaders() });
+    window.location.href = '/kpr/login';
+  };
+
   const handleBackup = async () => {
     const res = await fetch('/api/kpr/backup', { method: 'POST', headers: csrfHeaders() });
     const data = await res.json();
@@ -214,6 +219,15 @@ export default function AdminDashboard({
       <GreekHeader subtitle="DASHBOARD KONTROL & REAL-TIME QUICK COUNT" />
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
+        <div className="flex justify-end">
+          <button
+            onClick={handleLogout}
+            className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+          >
+            Keluar (Logout)
+          </button>
+        </div>
+
         {statusNotice && (
           <div className="bg-amber-50 border border-[#D4AF37] text-slate-900 px-4 py-3 rounded-xl text-sm font-medium">
             {statusNotice}

@@ -11,6 +11,7 @@ pub fn routes(route: &mut Router) {
     // Jalur Panitia KPR (Admin)
     route.get("/kpr/login", admin::login_page);
     route.post("/api/kpr/login", admin::login);
+    route.post("/api/kpr/logout", admin::logout);
     route.get("/kpr/dashboard", admin::dashboard);
     route.post("/api/kpr/session/toggle", admin::toggle_session);
     route.post("/api/kpr/override-qr", admin::manual_qr_override);

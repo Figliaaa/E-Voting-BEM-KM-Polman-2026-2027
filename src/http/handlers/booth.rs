@@ -330,6 +330,18 @@ pub async fn submit_vote(req: Request) -> laravel::Result<(StatusCode, Json<serd
         let booth_identifier: String = t_row.try_get("booth_identifier")?;
         let voted_via: String = t_row.try_get("voted_via")?;
 
+        // 0. Pastikan paslon yang dipilih benar-benar terdaftar sebelum menandai hak suara
+        let candidate_exists: Option<i64> = db::query!(
+            tx,
+            "SELECT id FROM candidates WHERE id = {payload.candidate_id} LIMIT 1"
+        )
+        .scalar::<i64>()
+        .await?;
+
+        if candidate_exists.is_none() {
+            return Ok(Err("Pilihan tidak valid: pasangan calon tidak ditemukan.".to_string()));
+        }
+
         // 1. Tandai pemilih sudah memilih (dengan guard has_voted = 0 anti race-condition)
         let updated = db::query!(
             tx,
