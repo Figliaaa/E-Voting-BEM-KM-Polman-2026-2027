@@ -149,6 +149,17 @@ pub async fn dashboard(req: Request) -> laravel::Result<Response> {
         .await?
         .ok_or_else(|| laravel::Error::msg("Remote vote count query returned no result"))?;
 
+    let participation_rows = db::query!(
+        "SELECT major, class_group,
+                COUNT(*) AS total,
+                SUM(CASE WHEN has_voted = 1 THEN 1 ELSE 0 END) AS voted
+         FROM voters
+         GROUP BY major, class_group
+         ORDER BY major ASC, class_group ASC"
+    )
+    .select()
+    .await?;
+
     let sessions: Vec<serde_json::Value> = sessions_rows
         .into_iter()
         .map(|r| {
@@ -191,12 +202,25 @@ pub async fn dashboard(req: Request) -> laravel::Result<Response> {
         })
         .collect::<laravel::Result<_>>()?;
 
+    let participation: Vec<serde_json::Value> = participation_rows
+        .into_iter()
+        .map(|r| {
+            Ok(serde_json::json!({
+                "major": r.try_get::<String>("major")?,
+                "class_group": r.try_get::<String>("class_group")?,
+                "total": r.try_get::<i64>("total")?,
+                "voted": r.try_get::<i64>("voted")?,
+            }))
+        })
+        .collect::<laravel::Result<_>>()?;
+
     Ok(Response::new(inertia::render(
         "Admin/Dashboard",
         props! {
             "sessions" => sessions,
             "candidates" => candidates,
             "auditLogs" => audit_logs,
+            "participation" => participation,
             "stats" => serde_json::json!({
                 "totalDpt": total_dpt,
                 "totalVoted": total_voted,
@@ -371,9 +395,11 @@ pub async fn backup_database(req: Request) -> laravel::Result<(StatusCode, Json<
     );
     db::query!("VACUUM INTO {filename}").statement().await?;
 
+    let size_bytes = std::fs::metadata(&filename).map(|meta| meta.len()).unwrap_or(0);
+    let description = format!("{filename} ({size_bytes} bytes)");
     db::query!(
         "INSERT INTO audit_logs (admin_id, action, description)
-         VALUES ({admin_id}, 'BACKUP_CREATED', {filename})"
+         VALUES ({admin_id}, 'BACKUP_CREATED', {description})"
     )
     .insert()
     .await?;
@@ -390,9 +416,19 @@ pub async fn export_csv(session: Session) -> laravel::Result<Response> {
         return Ok(Response::new(Redirect::to("/kpr/login")));
     };
 
+    let total_votes: i64 = db::query!("SELECT COUNT(*) AS cnt FROM votes")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Vote count query returned no result"))?;
+    let total_dpt: i64 = db::query!("SELECT COUNT(*) AS cnt FROM voters")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Voter count query returned no result"))?;
+
+    let description = format!("Berita acara rekapitulasi diunduh ({total_votes} suara dari {total_dpt} DPT)");
     db::query!(
         "INSERT INTO audit_logs (admin_id, action, description)
-         VALUES ({admin_id}, 'CSV_EXPORTED', 'Berita acara rekapitulasi diunduh')"
+         VALUES ({admin_id}, 'CSV_EXPORTED', {description})"
     )
     .insert()
     .await?;

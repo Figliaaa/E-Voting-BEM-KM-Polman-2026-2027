@@ -1,4 +1,4 @@
-use crate::http::handlers::{admin, booth};
+use crate::http::handlers::{admin, booth, candidates, voters};
 use laravel::http::middleware::Throttle;
 use laravel::routing::Router;
 
@@ -22,4 +22,15 @@ pub fn routes(route: &mut Router) {
     route.post("/api/kpr/override-qr", admin::manual_qr_override);
     route.post("/api/kpr/backup", admin::backup_database);
     route.get("/kpr/export-csv", admin::export_csv);
+
+    // Manajemen DPT (Daftar Pemilih Tetap)
+    route.get("/kpr/voters", voters::index);
+    route.post("/api/kpr/voters", voters::store);
+    route.patch("/api/kpr/voters/{nim}", voters::update);
+    route.delete("/api/kpr/voters/{nim}", voters::destroy);
+
+    // Manajemen pasangan calon & foto
+    route.get("/kpr/candidates", candidates::index);
+    route.patch("/api/kpr/candidates/{id}", candidates::update);
+    route.post("/api/kpr/candidates/{id}/photo", candidates::update_photo);
 }

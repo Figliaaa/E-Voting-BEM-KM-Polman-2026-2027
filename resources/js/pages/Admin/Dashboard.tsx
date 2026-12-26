@@ -38,10 +38,18 @@ interface AuditLogItem {
     created_at: string;
 }
 
+interface ParticipationRow {
+    major: string;
+    class_group: string;
+    total: number;
+    voted: number;
+}
+
 interface Props {
     sessions: SessionItem[];
     candidates: CandidateTally[];
     auditLogs: AuditLogItem[];
+    participation: ParticipationRow[];
     stats: {
         totalDpt: number;
         totalVoted: number;
@@ -49,7 +57,7 @@ interface Props {
     };
 }
 
-export default function AdminDashboard({ sessions, candidates, auditLogs, stats }: Props) {
+export default function AdminDashboard({ sessions, candidates, auditLogs, participation, stats }: Props) {
     const [overrideNim, setOverrideNim] = useState('');
     const [overrideBooth, setOverrideBooth] = useState('BILIK-01');
     const [overrideReason, setOverrideReason] = useState('');
@@ -58,10 +66,13 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, stats 
 
     // Dengarkan siaran Real-Time dari Laravel Rust Reverb
     useEffect(() => {
+        const appKey = import.meta.env.VITE_REVERB_APP_KEY;
+        if (!appKey) return;
+
         window.Pusher = Pusher;
         const echo = new Echo({
             broadcaster: 'reverb',
-            key: import.meta.env.VITE_REVERB_APP_KEY,
+            key: appKey,
             wsHost: window.location.hostname,
             wsPort: Number(import.meta.env.VITE_REVERB_PORT || 8080),
             wssPort: Number(import.meta.env.VITE_REVERB_PORT || 8080),
@@ -141,7 +152,15 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, stats 
             <GreekHeader subtitle="DASHBOARD KONTROL & REAL-TIME QUICK COUNT" />
 
             <main className="max-w-6xl mx-auto p-6 space-y-6">
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex gap-3 text-sm font-semibold">
+                        <a href="/kpr/voters" className="underline underline-offset-2">
+                            Manajemen DPT
+                        </a>
+                        <a href="/kpr/candidates" className="underline underline-offset-2">
+                            Manajemen Paslon
+                        </a>
+                    </div>
                     <button
                         onClick={handleLogout}
                         className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
@@ -200,6 +219,47 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, stats 
                         <p className="text-3xl font-bold mt-1">{stats.remoteVoted}</p>
                     </div>
                 </div>
+
+                {/* Partisipasi per Jurusan & Kelas */}
+                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-3">
+                    <h2 className="font-serif text-xl font-bold">Partisipasi per Jurusan & Kelas</h2>
+                    {participation.length === 0 ? (
+                        <p className="text-sm text-slate-500">Belum ada data DPT.</p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="text-left text-xs uppercase text-slate-500 border-b">
+                                        <th className="py-2 pr-4">Jurusan</th>
+                                        <th className="py-2 pr-4">Kelas</th>
+                                        <th className="py-2 pr-4">Sudah Memilih</th>
+                                        <th className="py-2 pr-4">Total</th>
+                                        <th className="py-2">Partisipasi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {participation.map((row) => {
+                                        const pct = row.total > 0 ? ((row.voted / row.total) * 100).toFixed(1) : '0.0';
+                                        return (
+                                            <tr
+                                                key={`${row.major}-${row.class_group}`}
+                                                className="border-b last:border-0"
+                                            >
+                                                <td className="py-2 pr-4">{row.major}</td>
+                                                <td className="py-2 pr-4 font-mono">{row.class_group}</td>
+                                                <td className="py-2 pr-4 font-semibold text-emerald-700">
+                                                    {row.voted}
+                                                </td>
+                                                <td className="py-2 pr-4">{row.total}</td>
+                                                <td className="py-2">{pct}%</td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
 
                 {/* Kontrol Multi-Sesi Lokasi */}
                 <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">

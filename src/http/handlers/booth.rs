@@ -50,6 +50,14 @@ struct BoothQuery {
     booth: Option<String>,
 }
 
+/// Hapus token yang sudah kedaluwarsa agar tabel tidak menumpuk. Dipanggil saat bilik aktif.
+async fn purge_expired_tokens() -> laravel::Result<()> {
+    db::query!("DELETE FROM voter_tokens WHERE expires_at < datetime('now')")
+        .delete()
+        .await?;
+    Ok(())
+}
+
 /// Deteksi apakah akses berasal dari jalur publik Cloudflare Tunnel
 fn is_remote_request(req: &Request) -> bool {
     req.header("CF-Connecting-IP").is_some()
@@ -143,6 +151,8 @@ pub async fn verify_qr(req: Request) -> laravel::Result<(StatusCode, Json<serde_
 
     // Deteksi apakah akses berasal dari jalur publik Cloudflare Tunnel
     let is_remote_request = is_remote_request(&req);
+
+    purge_expired_tokens().await?;
 
     let voter_opt = db::query!(
         "SELECT v.nim, v.name, v.major, v.class_group, v.is_remote_allowed, v.has_voted
@@ -240,6 +250,8 @@ pub async fn verify_token(req: Request) -> laravel::Result<(StatusCode, Json<ser
             })),
         ));
     };
+
+    purge_expired_tokens().await?;
 
     let token_row = db::query!(
         "SELECT t.nim, t.booth_identifier, t.voted_via, t.expires_at,
