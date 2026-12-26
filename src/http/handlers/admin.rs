@@ -4,6 +4,7 @@ use laravel::db;
 use laravel::http::{Json, Request, Response, StatusCode};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::{Redirect, Session};
+use laravel::rate_limit::{self, Limit};
 use rand::{Rng, distributions::Alphanumeric};
 
 #[laravel::input]
@@ -32,10 +33,14 @@ pub async fn login_page() -> laravel::Result<Page> {
 }
 
 /// Proses Login Panitia (Argon2id)
-pub async fn login(
-    session: Session,
-    Json(payload): Json<AdminLoginPayload>,
-) -> laravel::Result<(StatusCode, Json<serde_json::Value>)> {
+pub async fn login(session: Session, req: Request) -> laravel::Result<(StatusCode, Json<serde_json::Value>)> {
+    let payload: AdminLoginPayload = req.json()?;
+
+    // Batasi percobaan gagal: 5 kali per menit per username + IP.
+    let limit = Limit::per_minute(5);
+    let throttle_key = format!("kpr-login:{}|{}", payload.username.to_lowercase(), req.ip());
+    rate_limit::check(&throttle_key, limit).await??;
+
     let admin_opt = db::query!(
         "SELECT id, username, password_hash, role FROM admin_users WHERE username = {payload.username} LIMIT 1"
     )
@@ -43,6 +48,8 @@ pub async fn login(
     .await?;
 
     let Some(admin) = admin_opt else {
+        rate_limit::hit(&throttle_key, limit).await?;
+        record_failed_login(&payload.username, req.ip().to_string()).await?;
         return Ok((
             StatusCode::UNAUTHORIZED,
             Json(serde_json::json!({ "ok": false, "message": "Username atau kata sandi panitia salah." })),
@@ -56,11 +63,15 @@ pub async fn login(
         .verify_password(payload.password.as_bytes(), &parsed_hash)
         .is_err()
     {
+        rate_limit::hit(&throttle_key, limit).await?;
+        record_failed_login(&payload.username, req.ip().to_string()).await?;
         return Ok((
             StatusCode::UNAUTHORIZED,
             Json(serde_json::json!({ "ok": false, "message": "Username atau kata sandi panitia salah." })),
         ));
     }
+
+    rate_limit::clear(&throttle_key).await?;
 
     let admin_id: i64 = admin.try_get("id")?;
     session.regenerate()?;
@@ -73,6 +84,14 @@ pub async fn login(
     .await?;
 
     Ok((StatusCode::OK, Json(serde_json::json!({ "ok": true }))))
+}
+
+async fn record_failed_login(username: &str, ip: String) -> laravel::Result<()> {
+    let description = format!("Percobaan login gagal untuk username {username} dari {ip}");
+    db::query!("INSERT INTO audit_logs (action, description) VALUES ('ADMIN_LOGIN_FAILED', {description})")
+        .insert()
+        .await?;
+    Ok(())
 }
 
 /// Keluar dari sesi Panitia KPR

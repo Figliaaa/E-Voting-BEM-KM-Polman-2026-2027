@@ -50,6 +50,15 @@ struct BoothQuery {
     booth: Option<String>,
 }
 
+/// Deteksi apakah akses berasal dari jalur publik Cloudflare Tunnel
+fn is_remote_request(req: &Request) -> bool {
+    req.header("CF-Connecting-IP").is_some()
+        || req
+            .header("X-Forwarded-Host")
+            .map(|h| !h.contains("192.168.") && !h.contains("pemira.local"))
+            .unwrap_or(false)
+}
+
 /// Helper: Ambil sesi yang berstatus OPEN dan berada di rentang waktu aktif
 async fn get_valid_open_session() -> laravel::Result<Option<ActiveSessionDto>> {
     let row = db::query!(
@@ -133,11 +142,7 @@ pub async fn verify_qr(req: Request) -> laravel::Result<(StatusCode, Json<serde_
     };
 
     // Deteksi apakah akses berasal dari jalur publik Cloudflare Tunnel
-    let is_remote_request = req.header("CF-Connecting-IP").is_some()
-        || req
-            .header("X-Forwarded-Host")
-            .map(|h| !h.contains("192.168.") && !h.contains("pemira.local"))
-            .unwrap_or(false);
+    let is_remote_request = is_remote_request(&req);
 
     let voter_opt = db::query!(
         "SELECT v.nim, v.name, v.major, v.class_group, v.is_remote_allowed, v.has_voted,
@@ -232,7 +237,7 @@ pub async fn verify_qr(req: Request) -> laravel::Result<(StatusCode, Json<serde_
 /// API Verifikasi Token Darurat (terbitan Panitia KPR untuk QR KTM rusak)
 pub async fn verify_token(req: Request) -> laravel::Result<(StatusCode, Json<serde_json::Value>)> {
     let payload: VerifyTokenPayload = req.json()?;
-    let Some(_session) = get_valid_open_session().await? else {
+    let Some(session) = get_valid_open_session().await? else {
         return Ok((
             StatusCode::FORBIDDEN,
             Json(serde_json::json!({
@@ -244,13 +249,14 @@ pub async fn verify_token(req: Request) -> laravel::Result<(StatusCode, Json<ser
 
     let token_row = db::query!(
         "SELECT t.nim, t.booth_identifier, t.voted_via, t.expires_at,
-                v.name, v.major, v.class_group, v.has_voted,
+                v.name, v.major, v.class_group, v.has_voted, v.is_remote_allowed,
                 s.name AS session_name
          FROM voter_tokens t
          JOIN voters v ON v.nim = t.nim
          JOIN election_sessions s ON s.id = t.election_session_id
          WHERE t.token = {payload.voter_token}
            AND t.expires_at > datetime('now')
+           AND t.election_session_id = {session.id}
            AND t.voted_via = 'MANUAL_OVERRIDE'
          LIMIT 1"
     )
@@ -273,6 +279,18 @@ pub async fn verify_token(req: Request) -> laravel::Result<(StatusCode, Json<ser
             Json(serde_json::json!({
                 "ok": false,
                 "message": "Hak suara untuk NIM ini sudah tercatat digunakan."
+            })),
+        ));
+    }
+
+    let is_remote_request = is_remote_request(&req);
+    let is_remote_allowed: bool = row.try_get("is_remote_allowed")?;
+    if is_remote_request && !is_remote_allowed {
+        return Ok((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "ok": false,
+                "message": "Akses jalur jarak jauh (Tunnel) hanya diizinkan bagi mahasiswa magang/khusus yang terverifikasi KPR."
             })),
         ));
     }
@@ -314,6 +332,7 @@ pub async fn submit_vote(req: Request) -> laravel::Result<(StatusCode, Json<serd
              FROM voter_tokens
              WHERE token = {payload.voter_token}
                AND expires_at > datetime('now')
+               AND election_session_id = {session.id}
              LIMIT 1"
         )
         .select_one()
