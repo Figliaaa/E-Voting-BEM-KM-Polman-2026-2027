@@ -56,6 +56,7 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
   const [countdown, setCountdown] = useState<number>(4);
   const [manualToken, setManualToken] = useState<string>('');
   const [showManual, setShowManual] = useState<boolean>(false);
+  const [scanKey, setScanKey] = useState<number>(0);
 
   // Proteksi Mode Kiosk: Blokir klik kanan & tombol Back browser
   useEffect(() => {
@@ -94,6 +95,7 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
     setSelectedCandidate(null);
     setErrorMsg(null);
     setManualToken('');
+    setScanKey((prev) => prev + 1);
     setStep('SCAN');
   };
 
@@ -210,7 +212,7 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
                   </p>
                 </div>
 
-                <QRScanner onScanSuccess={handleQrScanned} />
+                <QRScanner onScanSuccess={handleQrScanned} resetKey={scanKey} />
 
                 <div className="max-w-md mx-auto">
                   <button
