@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GreekHeader, MeanderDivider } from '../../components/GreekDecorations';
 import { QRScanner } from '../../components/QRScanner';
+import { CandidatePhoto } from '../../components/CandidatePhoto';
 import { csrfHeaders } from '../../lib/csrf';
 
 interface ActiveSession {
@@ -352,15 +353,10 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
                                             </div>
 
                                             <div className="aspect-[4/3] w-full rounded-xl bg-slate-100 overflow-hidden mb-4 border border-slate-200">
-                                                <img
-                                                    src={c.photo_path}
-                                                    alt={c.president_name}
-                                                    className="w-full h-full object-cover"
-                                                    onError={(e) => {
-                                                        (e.target as HTMLImageElement).src =
-                                                            'https://placehold.co/600x450/0F172A/D4AF37?text=PASLON+0' +
-                                                            c.candidate_number;
-                                                    }}
+                                                <CandidatePhoto
+                                                    number={c.candidate_number}
+                                                    name={c.president_name}
+                                                    photoPath={c.photo_path}
                                                 />
                                             </div>
 

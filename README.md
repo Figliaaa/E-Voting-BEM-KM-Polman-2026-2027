@@ -202,7 +202,9 @@ Foto pasangan calon dibaca dari path yang tersimpan di kolom `candidates.photo_p
 * `public/images/candidates/paslon-1.jpg`
 * `public/images/candidates/paslon-2.jpg`
 
-Folder `public/images/candidates/` sengaja kosong di repository. Bila file belum tersedia, halaman bilik suara otomatis menampilkan placeholder dari `placehold.co` (butuh koneksi internet).
+Folder `public/images/candidates/` sengaja kosong di repository. Bila file belum tersedia, halaman bilik suara otomatis menampilkan placeholder **lokal** (SVG bawaan, tanpa koneksi internet).
+
+Data paslon (nama, visi, misi) pada seeder masih berbentuk placeholder (`Calon Presiden 01` dst.). Ganti lewat tabel `candidates` di database sebelum demo/hari-H.
 
 ---
 
