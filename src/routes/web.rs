@@ -26,12 +26,15 @@ pub fn routes(route: &mut Router) {
     // Manajemen DPT (Daftar Pemilih Tetap)
     route.get("/kpr/voters", voters::index);
     route.post("/api/kpr/voters", voters::store);
+    route.post("/api/kpr/voters/import", voters::import_csv);
     route.patch("/api/kpr/voters/{nim}", voters::update);
     route.delete("/api/kpr/voters/{nim}", voters::destroy);
 
     // Manajemen pasangan calon & foto
     route.get("/kpr/candidates", candidates::index);
+    route.post("/api/kpr/candidates", candidates::store);
     route.patch("/api/kpr/candidates/{id}", candidates::update);
+    route.delete("/api/kpr/candidates/{id}", candidates::destroy);
     route.post("/api/kpr/candidates/{id}/photo", candidates::update_photo);
 
     // Manajemen akun panitia KPR

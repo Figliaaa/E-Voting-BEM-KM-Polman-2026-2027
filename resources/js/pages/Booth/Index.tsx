@@ -34,16 +34,18 @@ interface Props {
     activeSession: ActiveSession | null;
     candidates: Candidate[];
     boothIdentifier: string;
+    blankOptionAllowed: boolean;
 }
 
 type BoothStep = 'SCAN' | 'CONFIRM' | 'VOTE' | 'SUCCESS';
 
-export default function BoothIndex({ activeSession, candidates, boothIdentifier }: Props) {
+export default function BoothIndex({ activeSession, candidates, boothIdentifier, blankOptionAllowed }: Props) {
     const [step, setStep] = useState<BoothStep>('SCAN');
     const [voterToken, setVoterToken] = useState<string>('');
     const [voter, setVoter] = useState<VoterInfo | null>(null);
     const [sessionName, setSessionName] = useState<string>(activeSession?.name ?? '');
     const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
+    const [selectedBlank, setSelectedBlank] = useState<boolean>(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
     const [countdown, setCountdown] = useState<number>(4);
@@ -86,6 +88,7 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
         setVoterToken('');
         setVoter(null);
         setSelectedCandidate(null);
+        setSelectedBlank(false);
         setErrorMsg(null);
         setManualToken('');
         setScanKey((prev) => prev + 1);
@@ -146,17 +149,18 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
     };
 
     const handleConfirmVote = async () => {
-        if (!selectedCandidate || !voterToken) return;
+        if ((!selectedCandidate && !selectedBlank) || !voterToken) return;
         setLoading(true);
         setErrorMsg(null);
         try {
             const res = await fetch('/api/booth/submit-vote', {
                 method: 'POST',
                 headers: csrfHeaders(),
-                body: JSON.stringify({
-                    voter_token: voterToken,
-                    candidate_id: selectedCandidate.id,
-                }),
+                body: JSON.stringify(
+                    selectedBlank
+                        ? { voter_token: voterToken, is_blank: true }
+                        : { voter_token: voterToken, candidate_id: selectedCandidate?.id },
+                ),
             });
             const data = await res.json();
             if (!res.ok || !data.ok) {
@@ -336,7 +340,10 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
                                     {candidates.map((c) => (
                                         <div
                                             key={c.id}
-                                            onClick={() => setSelectedCandidate(c)}
+                                            onClick={() => {
+                                                setSelectedCandidate(c);
+                                                setSelectedBlank(false);
+                                            }}
                                             className={`cursor-pointer rounded-2xl bg-white p-6 border-2 transition-all shadow-md ${
                                                 selectedCandidate?.id === c.id
                                                     ? 'border-[#D4AF37] ring-4 ring-[#D4AF37]/30'
@@ -370,35 +377,98 @@ export default function BoothIndex({ activeSession, candidates, boothIdentifier 
 
                                             <button
                                                 type="button"
-                                                onClick={() => setSelectedCandidate(c)}
+                                                onClick={() => {
+                                                    setSelectedCandidate(c);
+                                                    setSelectedBlank(false);
+                                                }}
                                                 className="mt-5 w-full py-2.5 rounded-xl bg-[#0F172A] text-[#F8F6F0] font-semibold hover:bg-slate-800"
                                             >
                                                 Pilih Paslon 0{c.candidate_number}
                                             </button>
                                         </div>
                                     ))}
+
+                                    {blankOptionAllowed && (
+                                        <div
+                                            onClick={() => {
+                                                setSelectedBlank(true);
+                                                setSelectedCandidate(null);
+                                            }}
+                                            className={`cursor-pointer rounded-2xl bg-white p-6 border-2 transition-all shadow-md flex flex-col ${
+                                                selectedBlank
+                                                    ? 'border-[#D4AF37] ring-4 ring-[#D4AF37]/30'
+                                                    : 'border-slate-200 hover:border-[#D4AF37]/60'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between mb-4">
+                                                <span className="w-12 h-12 rounded-full bg-slate-200 text-slate-600 font-serif text-2xl font-bold flex items-center justify-center border-2 border-slate-400">
+                                                    —
+                                                </span>
+                                                <span className="text-xs uppercase tracking-wider px-3 py-1 rounded-full bg-[#F8F6F0] border border-[#D4AF37]/40 font-semibold">
+                                                    Pilihan Kosong
+                                                </span>
+                                            </div>
+
+                                            <div className="aspect-[4/3] w-full rounded-xl bg-slate-100 overflow-hidden mb-4 border border-slate-200 flex items-center justify-center">
+                                                <span className="font-serif text-2xl font-bold text-slate-500">
+                                                    KOTAK KOSONG
+                                                </span>
+                                            </div>
+
+                                            <h3 className="font-serif text-xl font-bold text-[#0F172A]">
+                                                Kotak Kosong
+                                            </h3>
+                                            <p className="text-xs text-slate-600 mt-2">
+                                                Pilih opsi ini bila Anda tidak memilih pasangan calon yang tersedia.
+                                            </p>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedBlank(true);
+                                                    setSelectedCandidate(null);
+                                                }}
+                                                className="mt-auto pt-5 w-full py-2.5 rounded-xl bg-slate-700 text-white font-semibold hover:bg-slate-800"
+                                            >
+                                                Pilih Kotak Kosong
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Modal Konfirmasi Pilihan */}
-                                {selectedCandidate && (
+                                {(selectedCandidate || selectedBlank) && (
                                     <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
                                         <div className="bg-white border-2 border-[#D4AF37] rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
                                             <h3 className="font-serif text-2xl font-bold text-[#0F172A]">
                                                 Konfirmasi Pilihan Anda
                                             </h3>
                                             <p className="text-sm text-slate-600 mt-2">
-                                                Anda akan memberikan suara untuk{' '}
-                                                <strong className="text-[#0F172A]">
-                                                    Paslon Nomor Urut 0{selectedCandidate.candidate_number} (
-                                                    {selectedCandidate.president_name})
-                                                </strong>
-                                                . Pilihan tidak dapat diubah setelah dikirim.
+                                                {selectedBlank ? (
+                                                    <>
+                                                        Anda akan memberikan suara untuk{' '}
+                                                        <strong className="text-[#0F172A]">KOTAK KOSONG</strong>.
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        Anda akan memberikan suara untuk{' '}
+                                                        <strong className="text-[#0F172A]">
+                                                            Paslon Nomor Urut 0{selectedCandidate?.candidate_number} (
+                                                            {selectedCandidate?.president_name})
+                                                        </strong>
+                                                        .
+                                                    </>
+                                                )}{' '}
+                                                Pilihan tidak dapat diubah setelah dikirim.
                                             </p>
                                             {errorMsg && <p className="text-xs text-red-600 mt-2">{errorMsg}</p>}
                                             <div className="flex gap-3 mt-6">
                                                 <button
                                                     disabled={loading}
-                                                    onClick={() => setSelectedCandidate(null)}
+                                                    onClick={() => {
+                                                        setSelectedCandidate(null);
+                                                        setSelectedBlank(false);
+                                                    }}
                                                     className="flex-1 py-2.5 rounded-xl border border-slate-300 font-semibold"
                                                 >
                                                     Ubah Pilihan

@@ -37,7 +37,8 @@ pub struct ScanQrPayload {
 #[laravel::input]
 pub struct SubmitVotePayload {
     pub voter_token: String,
-    pub candidate_id: i64,
+    pub candidate_id: Option<i64>,
+    pub is_blank: Option<bool>,
 }
 
 #[laravel::input]
@@ -118,6 +119,7 @@ pub async fn index(req: Request) -> laravel::Result<Page> {
 
     let query = req.query::<BoothQuery>().await.ok();
     let booth_label = query.and_then(|q| q.booth).unwrap_or_else(|| "BILIK-01".to_string());
+    let blank_option_allowed = candidates.len() == 1;
 
     Ok(inertia::render(
         "Booth/Index",
@@ -125,6 +127,7 @@ pub async fn index(req: Request) -> laravel::Result<Page> {
             "activeSession" => active_session,
             "candidates" => candidates,
             "boothIdentifier" => booth_label,
+            "blankOptionAllowed" => blank_option_allowed,
         },
     ))
 }
@@ -355,16 +358,35 @@ pub async fn submit_vote(req: Request) -> laravel::Result<(StatusCode, Json<serd
         let booth_identifier: String = t_row.try_get("booth_identifier")?;
         let voted_via: String = t_row.try_get("voted_via")?;
 
-        // 0. Pastikan paslon yang dipilih benar-benar terdaftar sebelum menandai hak suara
-        let candidate_exists: Option<i64> = db::query!(
-            tx,
-            "SELECT id FROM candidates WHERE id = {payload.candidate_id} LIMIT 1"
-        )
-        .scalar::<i64>()
-        .await?;
+        let is_blank = payload.is_blank.unwrap_or(false);
+        let candidate_id = payload.candidate_id;
 
-        if candidate_exists.is_none() {
-            return Ok(Err("Pilihan tidak valid: pasangan calon tidak ditemukan.".to_string()));
+        if is_blank {
+            // Kotak kosong hanya sah bila paslon yang tersedia tepat 1 (calon tunggal).
+            let candidate_count: i64 = db::query!(tx, "SELECT COUNT(*) AS cnt FROM candidates")
+                .scalar::<i64>()
+                .await?
+                .ok_or_else(|| laravel::Error::msg("Candidate count query returned no result"))?;
+
+            if candidate_count != 1 {
+                return Ok(Err(
+                    "Kotak kosong hanya tersedia bila hanya ada 1 pasangan calon.".to_string()
+                ));
+            }
+        } else {
+            let Some(candidate_id) = candidate_id else {
+                return Ok(Err("Pilihan tidak valid: pasangan calon tidak ditemukan.".to_string()));
+            };
+
+            // 0. Pastikan paslon yang dipilih benar-benar terdaftar sebelum menandai hak suara
+            let candidate_exists: Option<i64> =
+                db::query!(tx, "SELECT id FROM candidates WHERE id = {candidate_id} LIMIT 1")
+                    .scalar::<i64>()
+                    .await?;
+
+            if candidate_exists.is_none() {
+                return Ok(Err("Pilihan tidak valid: pasangan calon tidak ditemukan.".to_string()));
+            }
         }
 
         // 1. Tandai pemilih sudah memilih (dengan guard has_voted = 0 anti race-condition)
@@ -383,10 +405,11 @@ pub async fn submit_vote(req: Request) -> laravel::Result<(StatusCode, Json<serd
 
         // 2. Masukkan suara ke tabel votes TANPA relasi NIM/voter_id & tanpa stempel detik
         let today = Utc::now().format("%Y-%m-%d").to_string();
+        let vote_candidate_id: Option<i64> = if is_blank { None } else { candidate_id };
         db::query!(
             tx,
-            "INSERT INTO votes (election_session_id, candidate_id, booth_identifier, cast_date)
-             VALUES ({session.id}, {payload.candidate_id}, {booth_identifier}, {today})"
+            "INSERT INTO votes (election_session_id, candidate_id, booth_identifier, cast_date, is_blank)
+             VALUES ({session.id}, {vote_candidate_id}, {booth_identifier}, {today}, {is_blank})"
         )
         .insert()
         .await?;

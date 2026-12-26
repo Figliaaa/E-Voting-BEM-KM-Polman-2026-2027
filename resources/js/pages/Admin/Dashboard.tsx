@@ -55,6 +55,7 @@ interface Props {
         totalDpt: number;
         totalVoted: number;
         remoteVoted: number;
+        blankVotes?: number;
     };
 }
 
@@ -296,6 +297,28 @@ export default function AdminDashboard({ sessions, candidates, auditLogs, partic
                                     </div>
                                 );
                             })}
+                            {(stats.blankVotes ?? 0) > 0 && (
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-sm font-bold">
+                                        <span>KOTAK KOSONG</span>
+                                        <span>
+                                            {stats.blankVotes} suara (
+                                            {((Number(stats.blankVotes) / Math.max(stats.totalVoted, 1)) * 100).toFixed(
+                                                1,
+                                            )}
+                                            %)
+                                        </span>
+                                    </div>
+                                    <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-slate-500"
+                                            style={{
+                                                width: `${((Number(stats.blankVotes) / Math.max(stats.totalVoted, 1)) * 100).toFixed(1)}%`,
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm">

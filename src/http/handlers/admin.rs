@@ -136,6 +136,11 @@ pub async fn dashboard(req: Request) -> laravel::Result<Response> {
         .select()
         .await?;
 
+    let blank_votes: i64 = db::query!("SELECT COUNT(*) AS cnt FROM votes WHERE is_blank = 1")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Blank vote count query returned no result"))?;
+
     let total_dpt: i64 = db::query!("SELECT COUNT(*) AS cnt FROM voters")
         .scalar::<i64>()
         .await?
@@ -225,6 +230,7 @@ pub async fn dashboard(req: Request) -> laravel::Result<Response> {
                 "totalDpt": total_dpt,
                 "totalVoted": total_voted,
                 "remoteVoted": remote_voted,
+                "blankVotes": blank_votes,
             })
         },
     )))
@@ -443,6 +449,15 @@ pub async fn export_csv(session: Session) -> laravel::Result<Response> {
     .select()
     .await?;
 
+    let blank_rows = db::query!(
+        "SELECT
+            (SELECT COUNT(*) FROM votes v WHERE v.is_blank = 1 AND v.election_session_id = 1) AS sesi_1,
+            (SELECT COUNT(*) FROM votes v WHERE v.is_blank = 1 AND v.election_session_id = 2) AS sesi_2,
+            (SELECT COUNT(*) FROM votes v WHERE v.is_blank = 1) AS total"
+    )
+    .select_one()
+    .await?;
+
     let mut csv =
         String::from("No Urut,Calon Presiden KM,Calon Wakil Presiden KM,Suara Sesi 1,Suara Sesi 2,Total Suara Sah\n");
     for r in rows {
@@ -455,6 +470,18 @@ pub async fn export_csv(session: Session) -> laravel::Result<Response> {
             r.try_get::<i64>("sesi_2")?,
             r.try_get::<i64>("total")?
         ));
+    }
+
+    if let Some(blank) = blank_rows {
+        let blank_total: i64 = blank.try_get("total")?;
+        if blank_total > 0 {
+            csv.push_str(&format!(
+                "0,\"KOTAK KOSONG\",\"\",{},{},{}\n",
+                blank.try_get::<i64>("sesi_1")?,
+                blank.try_get::<i64>("sesi_2")?,
+                blank_total
+            ));
+        }
     }
 
     Ok(Response::new(csv)

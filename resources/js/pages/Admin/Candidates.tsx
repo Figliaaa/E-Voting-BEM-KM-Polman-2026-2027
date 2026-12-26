@@ -23,6 +23,46 @@ export default function AdminCandidates({ candidates }: Props) {
     const [items, setItems] = useState<CandidateItem[]>(candidates);
     const [notice, setNotice] = useState<string | null>(null);
     const [uploadingId, setUploadingId] = useState<number | null>(null);
+    const [newForm, setNewForm] = useState({ president_name: '', vice_president_name: '' });
+    const [adding, setAdding] = useState(false);
+
+    const handleAdd = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setAdding(true);
+        try {
+            const res = await fetch('/api/kpr/candidates', {
+                method: 'POST',
+                headers: csrfHeaders(),
+                body: JSON.stringify(newForm),
+            });
+            const data = await res.json().catch(() => ({ ok: false, message: 'Respons tidak valid.' }));
+            if (!res.ok || !data.ok) {
+                setNotice(`Gagal: ${data.message || res.status}`);
+                return;
+            }
+            setNotice(`Paslon nomor urut 0${data.candidate_number} ditambahkan.`);
+            setNewForm({ president_name: '', vice_president_name: '' });
+            router.reload();
+        } finally {
+            setAdding(false);
+        }
+    };
+
+    const handleDelete = async (candidate: CandidateItem) => {
+        if (!confirm(`Hapus Paslon 0${candidate.candidate_number} (${candidate.president_name})?`)) return;
+        const res = await fetch(`/api/kpr/candidates/${candidate.id}`, {
+            method: 'DELETE',
+            headers: csrfHeaders(),
+            body: JSON.stringify({}),
+        });
+        const data = await res.json().catch(() => ({ ok: false, message: 'Respons tidak valid.' }));
+        if (!res.ok || !data.ok) {
+            setNotice(`Gagal: ${data.message || res.status}`);
+            return;
+        }
+        setNotice(`Paslon 0${candidate.candidate_number} dihapus.`);
+        router.reload();
+    };
 
     const handleChange = (id: number, field: keyof CandidateItem, value: string) => {
         setItems((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
@@ -94,7 +134,15 @@ export default function AdminCandidates({ candidates }: Props) {
                         key={candidate.id}
                         className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4"
                     >
-                        <h2 className="font-serif text-xl font-bold">Paslon 0{candidate.candidate_number}</h2>
+                        <div className="flex items-center justify-between gap-3">
+                            <h2 className="font-serif text-xl font-bold">Paslon 0{candidate.candidate_number}</h2>
+                            <button
+                                onClick={() => handleDelete(candidate)}
+                                className="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-semibold"
+                            >
+                                Hapus Paslon
+                            </button>
+                        </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="space-y-2">
@@ -167,6 +215,41 @@ export default function AdminCandidates({ candidates }: Props) {
                         </div>
                     </section>
                 ))}
+
+                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
+                    <div>
+                        <h2 className="font-serif text-xl font-bold">Tambah Pasangan Calon</h2>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Nomor urut otomatis mengikuti nomor tertinggi + 1. Minimal harus ada 1 paslon; bila hanya 1
+                            paslon, pemilih otomatis melawan <strong>KOTAK KOSONG</strong>.
+                        </p>
+                    </div>
+                    <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                        <input
+                            type="text"
+                            placeholder="Nama calon presiden"
+                            value={newForm.president_name}
+                            onChange={(e) => setNewForm({ ...newForm, president_name: e.target.value })}
+                            className="border rounded-xl px-3 py-2"
+                            required
+                        />
+                        <input
+                            type="text"
+                            placeholder="Nama calon wakil presiden"
+                            value={newForm.vice_president_name}
+                            onChange={(e) => setNewForm({ ...newForm, vice_president_name: e.target.value })}
+                            className="border rounded-xl px-3 py-2"
+                            required
+                        />
+                        <button
+                            type="submit"
+                            disabled={adding}
+                            className="py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold border border-[#D4AF37] disabled:opacity-60"
+                        >
+                            {adding ? 'Menambahkan...' : 'Tambah Paslon'}
+                        </button>
+                    </form>
+                </section>
             </main>
         </div>
     );

@@ -25,6 +25,13 @@ export default function AdminVoters({ voters }: Props) {
     const [notice, setNotice] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [editing, setEditing] = useState<VoterItem | null>(null);
+    const [csvText, setCsvText] = useState('');
+    const [importing, setImporting] = useState(false);
+    const [importResult, setImportResult] = useState<{
+        imported: number;
+        skipped: number;
+        errors: { line: number; message: string }[];
+    } | null>(null);
 
     const post = async (url: string, method: string, body: unknown) => {
         const res = await fetch(url, {
@@ -70,6 +77,39 @@ export default function AdminVoters({ voters }: Props) {
         if (await post(`/api/kpr/voters/${voter.nim}`, 'DELETE', {})) {
             setNotice(`${voter.nim} dihapus dari DPT.`);
             router.reload();
+        }
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const text = await file.text();
+        setCsvText(text);
+        e.target.value = '';
+    };
+
+    const handleImport = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!csvText.trim()) return;
+        setImporting(true);
+        setImportResult(null);
+        try {
+            const res = await fetch('/api/kpr/voters/import', {
+                method: 'POST',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ csv: csvText }),
+            });
+            const data = await res.json().catch(() => ({ ok: false, message: 'Respons tidak valid.' }));
+            if (!res.ok || !data.ok) {
+                setNotice(`Gagal impor: ${data.message || res.status}`);
+                return;
+            }
+            setImportResult({ imported: data.imported, skipped: data.skipped, errors: data.errors || [] });
+            setNotice(`Impor selesai: ${data.imported} ditambahkan, ${data.skipped} dilewati.`);
+            setCsvText('');
+            router.reload();
+        } finally {
+            setImporting(false);
         }
     };
 
@@ -148,6 +188,54 @@ export default function AdminVoters({ voters }: Props) {
                             Tambah ke DPT
                         </button>
                     </form>
+                </section>
+
+                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
+                    <div>
+                        <h2 className="font-serif text-xl font-bold">Impor DPT Massal (CSV)</h2>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Format tiap baris: <code className="font-mono">nim,nama,jurusan,kelas,remote</code> —{' '}
+                            <code className="font-mono">remote</code> opsional (1/0, ya/tidak). Baris header tabel
+                            otomatis dilewati. Cocok untuk impor ±4000 mahasiswa sekaligus.
+                        </p>
+                    </div>
+                    <form onSubmit={handleImport} className="space-y-3 text-sm">
+                        <input type="file" accept=".csv,text/csv" onChange={handleFileChange} className="text-xs" />
+                        <textarea
+                            value={csvText}
+                            onChange={(e) => setCsvText(e.target.value)}
+                            placeholder={
+                                'nim,nama,jurusan,kelas,remote\n225443001,Abdul Majid,TOM,2AEB-1,0\n225443002,Ujang Kedu,TM,2MEB-1,0'
+                            }
+                            className="w-full border rounded-xl px-3 py-2 font-mono text-xs"
+                            rows={8}
+                            required
+                        />
+                        <button
+                            type="submit"
+                            disabled={importing}
+                            className="w-full py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold border border-[#D4AF37] disabled:opacity-60"
+                        >
+                            {importing ? 'Mengimpor...' : 'Impor ke DPT'}
+                        </button>
+                    </form>
+
+                    {importResult && (
+                        <div className="text-xs space-y-1">
+                            <p className="font-semibold text-emerald-700">
+                                {importResult.imported} pemilih ditambahkan, {importResult.skipped} dilewati.
+                            </p>
+                            {importResult.errors.length > 0 && (
+                                <ul className="max-h-40 overflow-y-auto space-y-1 text-red-700">
+                                    {importResult.errors.map((err, idx) => (
+                                        <li key={idx}>
+                                            Baris {err.line}: {err.message}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    )}
                 </section>
 
                 <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
