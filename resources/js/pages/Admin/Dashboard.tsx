@@ -49,6 +49,14 @@ interface Props {
   };
 }
 
+const csrfHeaders = (): HeadersInit => {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return {
+    'Content-Type': 'application/json',
+    ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}),
+  };
+};
+
 export default function AdminDashboard({
   isAuthenticated,
   sessions,
@@ -64,6 +72,7 @@ export default function AdminDashboard({
   const [overrideBooth, setOverrideBooth] = useState('BILIK-01');
   const [overrideReason, setOverrideReason] = useState('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [emergencyToken, setEmergencyToken] = useState<{ token: string; name: string; nim: string } | null>(null);
 
   // Dengarkan siaran Real-Time dari Laravel Rust Reverb
   useEffect(() => {
@@ -93,7 +102,7 @@ export default function AdminDashboard({
     setLoginError(null);
     const res = await fetch('/api/kpr/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: csrfHeaders(),
       body: JSON.stringify({ username, password }),
     });
     const data = await res.json();
@@ -107,7 +116,7 @@ export default function AdminDashboard({
   const handleToggleSession = async (sessionId: number, status: 'OPEN' | 'CLOSED', timeOverride = false) => {
     await fetch('/api/kpr/session/toggle', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: csrfHeaders(),
       body: JSON.stringify({ session_id: sessionId, status, time_override: timeOverride }),
     });
     router.reload();
@@ -117,7 +126,7 @@ export default function AdminDashboard({
     e.preventDefault();
     const res = await fetch('/api/kpr/override-qr', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: csrfHeaders(),
       body: JSON.stringify({
         nim: overrideNim,
         booth_identifier: overrideBooth,
@@ -129,14 +138,25 @@ export default function AdminDashboard({
       setStatusNotice(`Gagal: ${data.message}`);
       return;
     }
-    setStatusNotice(`Token Darurat dibuat untuk ${data.voter.name} (${data.voter.nim}). Token: ${data.voter_token}`);
+    setEmergencyToken({ token: data.voter_token, name: data.voter.name, nim: data.voter.nim });
+    setStatusNotice(null);
     setOverrideNim('');
     setOverrideReason('');
     router.reload({ only: ['auditLogs'] });
   };
 
+  const handleCopyToken = async () => {
+    if (!emergencyToken) return;
+    try {
+      await navigator.clipboard.writeText(emergencyToken.token);
+      setStatusNotice('Token darurat disalin ke clipboard.');
+    } catch {
+      setStatusNotice('Gagal menyalin otomatis. Silakan salin token secara manual.');
+    }
+  };
+
   const handleBackup = async () => {
-    const res = await fetch('/api/kpr/backup', { method: 'POST' });
+    const res = await fetch('/api/kpr/backup', { method: 'POST', headers: csrfHeaders() });
     const data = await res.json();
     if (data.ok) {
       setStatusNotice(`Backup SQLite berhasil disimpan ke: ${data.file}`);
@@ -197,6 +217,30 @@ export default function AdminDashboard({
         {statusNotice && (
           <div className="bg-amber-50 border border-[#D4AF37] text-slate-900 px-4 py-3 rounded-xl text-sm font-medium">
             {statusNotice}
+          </div>
+        )}
+
+        {emergencyToken && (
+          <div className="bg-[#0F172A] text-[#F8F6F0] border-2 border-[#D4AF37] rounded-2xl px-5 py-4 space-y-2">
+            <p className="text-xs uppercase tracking-wider text-[#D4AF37] font-bold">
+              Token Darurat untuk {emergencyToken.name} ({emergencyToken.nim})
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="flex-1 min-w-[240px] break-all rounded-lg bg-white/10 px-3 py-2 font-mono text-xs">
+                {emergencyToken.token}
+              </code>
+              <button
+                type="button"
+                onClick={handleCopyToken}
+                className="px-4 py-2 rounded-xl bg-[#D4AF37] text-[#0F172A] text-xs font-bold"
+              >
+                Salin Token
+              </button>
+            </div>
+            <p className="text-xs text-slate-300">
+              Berlaku 5 menit. Minta mahasiswa membuka halaman bilik suara (/), klik &quot;QR KTM Rusak? Masukkan
+              Token Darurat&quot;, lalu tempel token ini dan pilih &quot;Gunakan Token Darurat&quot;.
+            </p>
           </div>
         )}
 

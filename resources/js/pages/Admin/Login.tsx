@@ -8,6 +8,14 @@ export default function AdminLogin() {
     const [loginError, setLoginError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
+    const csrfHeaders = (): HeadersInit => {
+        const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+        return {
+            'Content-Type': 'application/json',
+            ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}),
+        };
+    };
+
     const handleAdminLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoginError(null);
@@ -15,7 +23,7 @@ export default function AdminLogin() {
         try {
             const res = await fetch('/api/kpr/login', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: csrfHeaders(),
                 body: JSON.stringify({ username, password }),
             });
             const data = await res.json();
