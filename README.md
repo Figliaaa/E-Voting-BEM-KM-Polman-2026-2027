@@ -220,7 +220,7 @@ npm run check
 npm run build
 ```
 
-> **Catatan pengujian:** CI (`.github/workflows/ci.yml`) menjalankan `cargo test` dengan **PostgreSQL 18** (`DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel`). Di Windows dengan SQLite lokal, `cargo test` saat ini gagal saat boot database dengan pesan `BUG: generated un-parseable URL: InvalidPort` dari `sqlx-sqlite`; ini masalah lingkungan uji, bukan kegagalan fitur aplikasi.
+> **Catatan pengujian:** `cargo test` berjalan di SQLite lokal. `src/testing.rs` mengarahkan `DATABASE_URL` test ke path absolut SQLite (dengan forward slash) agar `refresh_database` bekerja di Windows maupun Unix — setiap test memakai salinan database terpisah yang di-rollback otomatis. CI (`.github/workflows/ci.yml`) juga menjalankan rangkaian perintah yang sama.
 
 ---
 
