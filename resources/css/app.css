@@ -6,9 +6,81 @@
 @source not '../../storage';
 @source not '../../target';
 
+/*
+ * PEMIRA visual tokens.
+ * gold (#D4AF37) is a surface/ornament colour only (≈2:1 on white) — use `gold-deep`
+ * for any gold text or border on light backgrounds so text keeps WCAG AA contrast.
+ */
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+    --font-display: 'Playfair Display', ui-serif, Georgia, 'Times New Roman', serif;
+
+    --color-ink: #0f172a;
+    --color-ink-soft: #334155;
+    --color-cream: #f8f6f0;
+    --color-paper: #ffffff;
+    --color-gold: #d4af37;
+    --color-gold-deep: #7a5f14;
+    --color-line: #e2e8f0;
+    --color-muted: #64748b;
+    --color-success: #047857;
+    --color-danger: #b91c1c;
+    --color-danger-soft: #fef2f2;
+}
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+        scroll-padding-top: 5rem;
+    }
+
+    body {
+        @apply bg-cream font-sans text-ink antialiased;
+    }
+
+    /* Every interactive control keeps a visible keyboard focus ring. */
+    :focus-visible {
+        @apply outline-none ring-2 ring-ink ring-offset-2 ring-offset-cream;
+    }
+
+    ::selection {
+        @apply bg-gold/30 text-ink;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+@layer components {
+    /* Shared form control: 44px tall, visible label handled by the page. */
+    .field {
+        @apply h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink
+               placeholder:text-muted/70 transition-colors;
+    }
+
+    .field:focus-visible {
+        @apply border-ink/40 ring-2 ring-ink ring-offset-1;
+    }
+
+    .field-error {
+        @apply border-danger/60 ring-1 ring-danger/30;
+    }
+
+    .label {
+        @apply mb-1 block text-xs font-semibold tracking-wide uppercase text-ink-soft;
+    }
+
+    .section-label {
+        @apply text-xs font-bold tracking-[0.18em] uppercase text-muted;
+    }
 }

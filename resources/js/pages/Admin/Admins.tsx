@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { GreekHeader } from '../../components/GreekDecorations';
 import { AdminNav } from '../../components/AdminNav';
+import { Badge, Button, Card, CardHeader, Notice } from '../../components/ui';
 import { csrfHeaders } from '../../lib/csrf';
+import { ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 
 interface AdminItem {
     id: number;
@@ -35,7 +37,7 @@ export default function AdminAdmins({ admins }: Props) {
         return true;
     };
 
-    const handleAdd = async (e: React.FormEvent) => {
+    const handleAdd = async (e: React.SyntheticEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (await post('/api/kpr/admins', 'POST', form)) {
             setForm(emptyForm);
@@ -44,7 +46,7 @@ export default function AdminAdmins({ admins }: Props) {
         }
     };
 
-    const handleSaveEdit = async (e: React.FormEvent) => {
+    const handleSaveEdit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!editing) return;
         const ok = await post(`/api/kpr/admins/${editing.id}`, 'PATCH', {
@@ -73,87 +75,123 @@ export default function AdminAdmins({ admins }: Props) {
     };
 
     return (
-        <div className="min-h-screen bg-[#F8F6F0] text-[#0F172A]">
-            <GreekHeader subtitle="MANAJEMEN AKUN PANITIA KPR" />
+        <div className="min-h-screen bg-cream">
+            <GreekHeader subtitle="Manajemen Akun Panitia" />
 
-            <main className="max-w-4xl mx-auto p-6 space-y-6">
+            <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
                 <AdminNav active="/kpr/admins" onLogout={handleLogout} />
 
-                {notice && (
-                    <div className="bg-amber-50 border border-[#D4AF37] text-slate-900 px-4 py-3 rounded-xl text-sm font-medium">
-                        {notice}
-                    </div>
-                )}
+                {notice && <Notice tone="info">{notice}</Notice>}
 
-                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
-                    <h2 className="font-serif text-xl font-bold">Tambah Akun Panitia</h2>
-                    <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-                        <input
-                            type="text"
-                            placeholder="Username"
-                            value={form.username}
-                            onChange={(e) => setForm({ ...form, username: e.target.value })}
-                            className="border rounded-xl px-3 py-2"
-                            required
-                        />
-                        <input
-                            type="password"
-                            placeholder="Password (min 8 karakter)"
-                            value={form.password}
-                            onChange={(e) => setForm({ ...form, password: e.target.value })}
-                            className="border rounded-xl px-3 py-2 md:col-span-2"
-                            minLength={8}
-                            required
-                        />
-                        <select
-                            value={form.role}
-                            onChange={(e) => setForm({ ...form, role: e.target.value })}
-                            className="border rounded-xl px-3 py-2"
-                        >
-                            <option value="OPERATOR">OPERATOR</option>
-                            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                        </select>
-                        <button
+                <Card className="p-5 sm:p-6">
+                    <CardHeader
+                        title="Tambah Akun Panitia"
+                        description="Minimal 8 karakter. Role SUPER_ADMIN dapat mengelola akun panitia lain."
+                    />
+                    <form onSubmit={handleAdd} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label htmlFor="admin-username" className="label">
+                                Username
+                            </label>
+                            <input
+                                id="admin-username"
+                                type="text"
+                                value={form.username}
+                                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                                className="field"
+                                autoComplete="off"
+                                required
+                            />
+                        </div>
+                        <div className="lg:col-span-2">
+                            <label htmlFor="admin-password" className="label">
+                                Password
+                            </label>
+                            <input
+                                id="admin-password"
+                                type="password"
+                                value={form.password}
+                                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                                className="field"
+                                minLength={8}
+                                autoComplete="new-password"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="admin-role" className="label">
+                                Role
+                            </label>
+                            <select
+                                id="admin-role"
+                                value={form.role}
+                                onChange={(e) => setForm({ ...form, role: e.target.value })}
+                                className="field cursor-pointer"
+                            >
+                                <option value="OPERATOR">OPERATOR</option>
+                                <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            </select>
+                        </div>
+                        <Button
                             type="submit"
-                            className="md:col-span-4 py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold border border-[#D4AF37]"
+                            className="sm:col-span-2 lg:col-span-4"
+                            icon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
                         >
                             Tambah Akun
-                        </button>
+                        </Button>
                     </form>
-                </section>
+                </Card>
 
-                <section className="bg-white p-6 rounded-2xl border border-[#D4AF37]/60 shadow-sm space-y-4">
-                    <h2 className="font-serif text-xl font-bold">Daftar Akun Panitia ({admins.length})</h2>
-                    <div className="overflow-x-auto">
+                <Card className="p-5 sm:p-6">
+                    <CardHeader
+                        title={`Daftar Akun Panitia (${admins.length})`}
+                        actions={<ShieldCheck className="h-5 w-5 text-muted" aria-hidden="true" />}
+                    />
+                    <div className="mt-4 overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="text-left text-xs uppercase text-slate-500 border-b">
-                                    <th className="py-2 pr-4">ID</th>
-                                    <th className="py-2 pr-4">Username</th>
-                                    <th className="py-2 pr-4">Role</th>
-                                    <th className="py-2">Aksi</th>
+                                <tr className="border-b border-line text-left text-[11px] font-bold tracking-widest uppercase text-muted">
+                                    <th scope="col" className="py-2 pr-4">
+                                        ID
+                                    </th>
+                                    <th scope="col" className="py-2 pr-4">
+                                        Username
+                                    </th>
+                                    <th scope="col" className="py-2 pr-4">
+                                        Role
+                                    </th>
+                                    <th scope="col" className="py-2 text-right">
+                                        Aksi
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {admins.map((a) => (
-                                    <tr key={a.id} className="border-b last:border-0">
-                                        <td className="py-2 pr-4 font-mono">{a.id}</td>
-                                        <td className="py-2 pr-4 font-semibold">{a.username}</td>
-                                        <td className="py-2 pr-4">{a.role}</td>
-                                        <td className="py-2">
-                                            <div className="flex gap-2">
-                                                <button
+                                    <tr key={a.id} className="border-b border-line/70 last:border-0">
+                                        <td className="py-2.5 pr-4 font-mono text-ink-soft">{a.id}</td>
+                                        <td className="py-2.5 pr-4 font-semibold text-ink">{a.username}</td>
+                                        <td className="py-2.5 pr-4">
+                                            <Badge tone={a.role === 'SUPER_ADMIN' ? 'warning' : 'neutral'}>
+                                                {a.role}
+                                            </Badge>
+                                        </td>
+                                        <td className="py-2.5">
+                                            <div className="flex justify-end gap-2">
+                                                <Button
+                                                    tone="secondary"
                                                     onClick={() => setEditing({ ...a, password: '' })}
-                                                    className="px-3 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold"
+                                                    className="min-h-9 px-3 text-xs"
                                                 >
                                                     Ubah
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button
+                                                    tone="danger"
                                                     onClick={() => handleDelete(a)}
-                                                    className="px-3 py-1 rounded-lg bg-red-700 text-white text-xs font-semibold"
+                                                    className="min-h-9 px-3 text-xs"
+                                                    icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
                                                 >
                                                     Hapus
-                                                </button>
+                                                </Button>
                                             </div>
                                         </td>
                                     </tr>
@@ -161,53 +199,77 @@ export default function AdminAdmins({ admins }: Props) {
                             </tbody>
                         </table>
                     </div>
-                </section>
+                </Card>
             </main>
 
             {editing && (
-                <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4">
                     <form
                         onSubmit={handleSaveEdit}
-                        className="bg-white border-2 border-[#D4AF37] rounded-2xl max-w-md w-full p-6 space-y-3 text-sm"
+                        aria-labelledby="edit-admin-title"
+                        className="w-full max-w-md space-y-3 rounded-2xl border border-line bg-paper p-6"
                     >
-                        <h3 className="font-serif text-xl font-bold">Ubah Akun</h3>
-                        <input
-                            type="text"
-                            value={editing.username}
-                            onChange={(e) => setEditing({ ...editing, username: e.target.value })}
-                            className="w-full border rounded-xl px-3 py-2"
-                            placeholder="Username"
-                            required
-                        />
-                        <select
-                            value={editing.role}
-                            onChange={(e) => setEditing({ ...editing, role: e.target.value })}
-                            className="w-full border rounded-xl px-3 py-2"
-                        >
-                            <option value="OPERATOR">OPERATOR</option>
-                            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                        </select>
-                        <input
-                            type="password"
-                            value={editing.password}
-                            onChange={(e) => setEditing({ ...editing, password: e.target.value })}
-                            className="w-full border rounded-xl px-3 py-2"
-                            placeholder="Password baru (kosongkan bila tidak diubah)"
-                        />
-                        <div className="flex gap-3 pt-2">
-                            <button
-                                type="button"
+                        <div className="flex items-start justify-between gap-3">
+                            <h3 id="edit-admin-title" className="font-display text-lg font-semibold text-ink">
+                                Ubah Akun
+                            </h3>
+                            <Button
+                                tone="secondary"
                                 onClick={() => setEditing(null)}
-                                className="flex-1 py-2.5 rounded-xl border border-slate-300 font-semibold"
+                                className="min-h-9 px-2"
+                                aria-label="Tutup"
                             >
+                                <X className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                        </div>
+                        <div>
+                            <label htmlFor="edit-admin-username" className="label">
+                                Username
+                            </label>
+                            <input
+                                id="edit-admin-username"
+                                type="text"
+                                value={editing.username}
+                                onChange={(e) => setEditing({ ...editing, username: e.target.value })}
+                                className="field"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="edit-admin-role" className="label">
+                                Role
+                            </label>
+                            <select
+                                id="edit-admin-role"
+                                value={editing.role}
+                                onChange={(e) => setEditing({ ...editing, role: e.target.value })}
+                                className="field cursor-pointer"
+                            >
+                                <option value="OPERATOR">OPERATOR</option>
+                                <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label htmlFor="edit-admin-password" className="label">
+                                Password baru (opsional)
+                            </label>
+                            <input
+                                id="edit-admin-password"
+                                type="password"
+                                value={editing.password}
+                                onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                                className="field"
+                                autoComplete="new-password"
+                                placeholder="Kosongkan bila tidak diubah"
+                            />
+                        </div>
+                        <div className="flex gap-2 pt-2">
+                            <Button tone="secondary" onClick={() => setEditing(null)} className="flex-1">
                                 Batal
-                            </button>
-                            <button
-                                type="submit"
-                                className="flex-1 py-2.5 rounded-xl bg-[#0F172A] text-[#D4AF37] font-bold border border-[#D4AF37]"
-                            >
+                            </Button>
+                            <Button type="submit" className="flex-1">
                                 Simpan
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 </div>
